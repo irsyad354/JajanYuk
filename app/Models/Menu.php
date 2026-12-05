@@ -75,6 +75,58 @@ class Menu extends Model
      */
     public function averageRating(): float
     {
+        if ($this->relationLoaded('ratings')) {
+            return (float) round($this->ratings->avg('rating') ?? 0, 1);
+        }
+
         return (float) round($this->ratings()->avg('rating') ?? 0, 1);
+    }
+
+    /**
+     * Jumlah total rating yang diterima menu ini.
+     */
+    public function ratingCount(): int
+    {
+        if ($this->relationLoaded('ratings')) {
+            return $this->ratings->count();
+        }
+
+        return $this->ratings()->count();
+    }
+
+    /**
+     * Mengambil rating yang diberikan oleh customer tertentu pada menu ini.
+     */
+    public function ratingByUser(?int $userId): ?Rating
+    {
+        if ($userId === null) {
+            return null;
+        }
+
+        if ($this->relationLoaded('ratings')) {
+            return $this->ratings->firstWhere('user_id', $userId);
+        }
+
+        return $this->ratings()->where('user_id', $userId)->first();
+    }
+
+    /**
+     * Menghasilkan URL foto menu baik dari tautan eksternal maupun penyimpanan lokal.
+     */
+    public function fotoUrl(): ?string
+    {
+        if (empty($this->foto)) {
+            return null;
+        }
+
+        if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://')) {
+            return $this->foto;
+        }
+
+        if (str_starts_with($this->foto, 'storage/')) {
+            return asset($this->foto);
+        }
+
+        return asset('storage/'.ltrim($this->foto, '/'));
     }
 }

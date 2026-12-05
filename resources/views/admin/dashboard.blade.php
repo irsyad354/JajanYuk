@@ -20,7 +20,13 @@
             </div>
         </div>
 
-        <div>
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('admin.kategori.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-bold transition shadow-sm">
+                <i class="fa-solid fa-tags"></i> Kelola Kategori
+            </a>
+            <a href="{{ route('admin.menu.index') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-accent hover:bg-amber-200 text-secondary text-xs font-bold transition shadow-sm">
+                <i class="fa-solid fa-utensils"></i> Kelola Menu
+            </a>
             <a href="{{ route('home') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gray-900 hover:bg-black text-white text-xs font-bold transition shadow-sm">
                 <i class="fa-solid fa-globe"></i> Buka Website Publik
             </a>
@@ -67,10 +73,20 @@
                 <p class="text-gray-600">CRUD tempat makan, upload foto galeri tempat, alamat & link Google Maps, deskripsi toko.</p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-bglight border border-accent">
-                <div class="font-bold text-secondary text-sm mb-1">Anggota 2: Modul Menu & Rating</div>
-                <div class="text-[11px] text-primary font-semibold mb-2">Branch: <code>feature/menu-rating</code></div>
-                <p class="text-gray-600">CRUD menu makanan, kategori makanan, update harga langsung tampil, logika rating menu (1-5).</p>
+            <div class="p-4 rounded-2xl bg-bglight border border-accent flex flex-col justify-between">
+                <div>
+                    <div class="font-bold text-secondary text-sm mb-1">Anggota 2: Modul Menu & Rating</div>
+                    <div class="text-[11px] text-emerald-700 font-semibold mb-2">Branch: <code>feature/menu-rating</code> (Aktif)</div>
+                    <p class="text-gray-600">CRUD menu makanan, kategori makanan, update harga langsung tampil, logika rating menu (1-5).</p>
+                </div>
+                <div class="mt-3 pt-3 border-t border-accent/60 flex items-center gap-2">
+                    <a href="{{ route('admin.kategori.index') }}" class="px-3 py-1.5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition">
+                        Kelola Kategori
+                    </a>
+                    <a href="{{ route('admin.menu.index') }}" class="px-3 py-1.5 rounded-xl bg-accent text-secondary font-semibold hover:bg-amber-200 transition">
+                        Kelola Menu
+                    </a>
+                </div>
             </div>
 
             <div class="p-4 rounded-2xl bg-bglight border border-accent">

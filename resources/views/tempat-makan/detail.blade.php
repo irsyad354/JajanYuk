@@ -117,7 +117,7 @@
                 <i class="fa-solid fa-info-circle text-amber-600 mr-1"></i>
                 @auth
                     @if(Auth::user()->isCustomer())
-                        Masuk sebagai <strong>Customer</strong>. Fitur beri rating akan aktif pada branch modul menu & rating.
+                        Masuk sebagai <strong>Customer</strong>. Klik bintang <strong>1–5</strong> pada menu di bawah untuk memberi atau memperbarui rating Anda.
                     @else
                         Hanya akun <strong>Customer</strong> yang dapat memberikan rating menu makanan.
                     @endif
@@ -131,18 +131,48 @@
             @foreach($tempatMakan->menu as $menu)
                 @php
                     $avgRating = $menu->averageRating();
-                    $ratingCount = $menu->ratings->count();
+                    $ratingCount = $menu->ratingCount();
+                    $fotoUrl = $menu->fotoUrl();
+                    $userRating = (Auth::check() && Auth::user()->isCustomer())
+                        ? $menu->ratingByUser(Auth::id())
+                        : null;
                 @endphp
                 <div class="bg-white rounded-3xl border border-accent p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                     <div>
+                        @if($fotoUrl)
+                            <div class="relative rounded-2xl overflow-hidden aspect-[16/10] bg-gray-100 mb-4 border border-accent/60">
+                                <img src="{{ $fotoUrl }}" alt="{{ $menu->nama_menu }}" class="w-full h-full object-cover">
+                                <div class="absolute top-2.5 right-2.5">
+                                    @if($menu->is_tersedia)
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-sm">
+                                            Tersedia
+                                        </span>
+                                    @else
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white shadow-sm">
+                                            Habis
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="flex items-start justify-between gap-3 mb-3">
                             <div>
-                                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-accent text-secondary">
-                                    {{ $menu->kategori->nama ?? 'Menu' }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-accent text-secondary">
+                                        {{ $menu->kategori->nama ?? 'Menu' }}
+                                    </span>
+                                    @if(!$fotoUrl)
+                                        @if($menu->is_tersedia)
+                                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Tersedia</span>
+                                        @else
+                                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Habis</span>
+                                        @endif
+                                    @endif
+                                </div>
                                 <h3 class="text-base font-bold text-gray-900 mt-1.5">{{ $menu->nama_menu }}</h3>
                             </div>
-                            <div class="text-right">
+                            <div class="text-right shrink-0">
                                 <span class="text-sm font-extrabold text-primary">
                                     Rp {{ number_format($menu->harga, 0, ',', '.') }}
                                 </span>
@@ -155,40 +185,72 @@
                     </div>
 
                     <!-- Rating Section -->
-                    <div class="mt-5 pt-3 border-t border-accent/60 flex items-center justify-between">
-                        <div class="flex items-center gap-1.5">
-                            @if($avgRating > 0)
-                                <div class="flex items-center text-amber-500 text-xs">
-                                    @for($i = 1; $i <= 5; $i++)
-                                        @if($i <= round($avgRating))
-                                            <i class="fa-solid fa-star"></i>
-                                        @else
-                                            <i class="fa-regular fa-star text-gray-300"></i>
-                                        @endif
-                                    @endfor
-                                </div>
-                                <span class="text-xs font-bold text-secondary">{{ number_format($avgRating, 1) }}</span>
-                                <span class="text-[10px] text-gray-400">({{ $ratingCount }} rating)</span>
-                            @else
-                                <span class="text-xs text-gray-400 italic">Belum ada rating</span>
-                            @endif
-                        </div>
-
-                        <div>
-                            @auth
-                                @if(Auth::user()->isCustomer())
-                                    <button type="button" 
-                                            class="px-3 py-1.5 rounded-xl bg-accent text-secondary hover:bg-primary hover:text-white text-xs font-semibold transition"
-                                            title="Fitur aktif pada branch feature/menu-rating">
-                                        <i class="fa-regular fa-star mr-1"></i> Beri Rating
-                                    </button>
+                    <div class="mt-5 pt-3 border-t border-accent/60 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-1.5">
+                                @if($avgRating > 0)
+                                    <div class="flex items-center text-amber-500 text-xs">
+                                        @for($i = 1; $i <= 5; $i++)
+                                            @if($i <= round($avgRating))
+                                                <i class="fa-solid fa-star"></i>
+                                            @else
+                                                <i class="fa-regular fa-star text-gray-300"></i>
+                                            @endif
+                                        @endfor
+                                    </div>
+                                    <span class="text-xs font-bold text-secondary">{{ number_format($avgRating, 1) }}</span>
+                                    <span class="text-[10px] text-gray-400">({{ $ratingCount }} rating)</span>
+                                @else
+                                    <span class="text-xs text-gray-400 italic">Belum ada rating</span>
                                 @endif
-                            @else
+                            </div>
+
+                            @guest
                                 <a href="{{ route('auth.customer.login') }}" class="text-[11px] font-semibold text-primary hover:underline">
                                     Login untuk Rating &rarr;
                                 </a>
-                            @endauth
+                            @endguest
                         </div>
+
+                        @auth
+                            @if(Auth::user()->isCustomer())
+                                <div class="p-3 rounded-2xl bg-bglight border border-accent/80 flex items-center justify-between gap-2">
+                                    <form action="{{ route('customer.rating.store', $menu) }}" method="POST" class="flex items-center gap-1.5 flex-wrap">
+                                        @csrf
+                                        <span class="text-[11px] font-semibold text-secondary mr-1">
+                                            {{ $userRating ? 'Rating Anda:' : 'Beri Rating:' }}
+                                        </span>
+                                        <div class="flex items-center gap-1" data-rating-group>
+                                            @for($star = 1; $star <= 5; $star++)
+                                                <button type="submit"
+                                                        name="rating"
+                                                        value="{{ $star }}"
+                                                        title="Beri {{ $star }} bintang"
+                                                        aria-label="Beri {{ $star }} bintang untuk {{ $menu->nama_menu }}"
+                                                        class="text-base transition-transform hover:scale-125 focus:outline-none {{ $userRating && $star <= $userRating->rating ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400' }}">
+                                                    <i class="fa-solid fa-star"></i>
+                                                </button>
+                                            @endfor
+                                        </div>
+                                        @if($userRating)
+                                            <span class="text-[11px] font-bold text-amber-800 ml-1">({{ $userRating->rating }}/5)</span>
+                                        @endif
+                                    </form>
+
+                                    @if($userRating)
+                                        <form action="{{ route('customer.rating.destroy', $userRating) }}" method="POST">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    title="Hapus rating saya"
+                                                    class="text-[11px] font-semibold text-red-600 hover:text-red-700 hover:underline">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endif
+                        @endauth
                     </div>
 
                 </div>
