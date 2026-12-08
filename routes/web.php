@@ -5,6 +5,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
+use App\Http\Controllers\Pemilik\FotoTempatController as PemilikFotoTempatController;
+use App\Http\Controllers\Pemilik\TempatMakanController as PemilikTempatMakanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -61,7 +63,22 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
 // --- 4. RUTE KHUSUS PEMILIK TOKO (Middleware: role:pemilik_toko) ---
 Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemilik.')->group(function (): void {
     Route::get('/dashboard', [PemilikDashboardController::class, 'index'])->name('dashboard');
-    // NOTE: Fitur CRUD Tempat Makan dikembangkan pada branch feature/tempat-makan
+
+    // CRUD Tempat Makan & Manajemen Status Draft (feature/tempat-makan)
+    Route::resource('tempat-makan', PemilikTempatMakanController::class)
+        ->parameters(['tempat-makan' => 'tempatMakan']);
+    Route::patch('/tempat-makan/{tempatMakan}/status', [PemilikTempatMakanController::class, 'updateStatus'])
+        ->name('tempat-makan.status');
+
+    // Upload & Pengelolaan Galeri Foto Tempat Makan (foto_tempat)
+    Route::prefix('tempat-makan/{tempatMakan}/galeri')->name('tempat-makan.galeri.')->group(function (): void {
+        Route::get('/', [PemilikFotoTempatController::class, 'index'])->name('index');
+        Route::post('/', [PemilikFotoTempatController::class, 'store'])->name('store');
+        Route::patch('/{foto}', [PemilikFotoTempatController::class, 'update'])->name('update');
+        Route::patch('/{foto}/utama', [PemilikFotoTempatController::class, 'setUtama'])->name('utama');
+        Route::delete('/{foto}', [PemilikFotoTempatController::class, 'destroy'])->name('destroy');
+    });
+
     // NOTE: Fitur CRUD Menu & Kategori dikembangkan pada branch feature/menu-rating
     // NOTE: Fitur CRUD Jam Operasional & Pengajuan dikembangkan pada branch feature/jam-pengajuan
 });

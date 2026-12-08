@@ -176,7 +176,7 @@
                     $menus = $tempat->menu;
                     $minPrice = $menus->min('harga');
                     $maxPrice = $menus->max('harga');
-                    $foto = $tempat->fotoUtama->foto_path ?? 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80';
+                    $foto = $tempat->fotoUtamaUrl();
                 @endphp
                 <div class="bg-white rounded-3xl border border-accent/80 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
                     <!-- Foto Tempat Makan -->

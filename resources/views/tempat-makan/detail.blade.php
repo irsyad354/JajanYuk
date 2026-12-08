@@ -20,9 +20,11 @@
             <div class="lg:col-span-5 space-y-4">
                 <div class="relative rounded-2xl overflow-hidden aspect-[4/3] bg-gray-100 shadow-md">
                     @php
-                        $fotoUtama = $tempatMakan->fotoTempat->where('is_utama', true)->first()->foto_path ?? $tempatMakan->fotoTempat->first()->foto_path ?? 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80';
+                        $fotoUtama = $tempatMakan->fotoTempat->where('is_utama', true)->first()?->url
+                            ?? $tempatMakan->fotoTempat->first()?->url
+                            ?? \App\Models\TempatMakan::DEFAULT_FOTO_URL;
                     @endphp
-                    <img src="{{ $fotoUtama }}" alt="{{ $tempatMakan->nama }}" class="w-full h-full object-cover">
+                    <img id="main-gallery-image" src="{{ $fotoUtama }}" alt="{{ $tempatMakan->nama }}" class="w-full h-full object-cover">
                     <div class="absolute top-3 left-3">
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white shadow-sm">
                             <i class="fa-solid fa-check text-[10px]"></i> Terbit & Terverifikasi
@@ -33,9 +35,14 @@
                 @if($tempatMakan->fotoTempat->count() > 1)
                     <div class="grid grid-cols-4 gap-2">
                         @foreach($tempatMakan->fotoTempat as $foto)
-                            <div class="rounded-xl overflow-hidden aspect-square bg-gray-100 border border-accent">
-                                <img src="{{ $foto->foto_path }}" alt="Galeri" class="w-full h-full object-cover hover:scale-105 transition">
-                            </div>
+                            <button type="button"
+                                    onclick="document.getElementById('main-gallery-image').src = this.dataset.src; document.getElementById('main-gallery-image').alt = this.dataset.alt;"
+                                    data-src="{{ $foto->url }}"
+                                    data-alt="{{ $foto->caption ?: 'Galeri ' . $tempatMakan->nama }}"
+                                    class="rounded-xl overflow-hidden aspect-square bg-gray-100 border border-accent hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary transition"
+                                    title="{{ $foto->caption ?: 'Klik untuk perbesar' }}">
+                                <img src="{{ $foto->url }}" alt="{{ $foto->caption ?: 'Galeri ' . $tempatMakan->nama }}" class="w-full h-full object-cover hover:scale-105 transition">
+                            </button>
                         @endforeach
                     </div>
                 @endif
@@ -50,7 +57,7 @@
                     </p>
 
                     <p class="text-sm text-gray-600 mt-4 leading-relaxed">
-                        {{ $tempatMakan->deskripsi }}
+                        {{ $tempatMakan->deskripsi ?: 'Belum ada deskripsi tempat makan.' }}
                     </p>
 
                     <!-- Alamat & Google Maps -->
