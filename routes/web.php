@@ -1,10 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\PengajuanController as AdminPengajuanController;
+use App\Http\Controllers\Admin\PenggunaController as AdminPenggunaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
+use App\Http\Controllers\Pemilik\JamBukaController as PemilikJamBukaController;
+use App\Http\Controllers\Pemilik\PengajuanController as PemilikPengajuanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -63,11 +67,22 @@ Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemil
     Route::get('/dashboard', [PemilikDashboardController::class, 'index'])->name('dashboard');
     // NOTE: Fitur CRUD Tempat Makan dikembangkan pada branch feature/tempat-makan
     // NOTE: Fitur CRUD Menu & Kategori dikembangkan pada branch feature/menu-rating
-    // NOTE: Fitur CRUD Jam Operasional & Pengajuan dikembangkan pada branch feature/jam-pengajuan
+
+    // Jam Operasional & Pengajuan (feature/jam-pengajuan)
+    Route::get('/pengajuan', [PemilikPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::post('/tempat-makan/{tempatMakan}/pengajuan', [PemilikPengajuanController::class, 'store'])->name('pengajuan.store');
+    Route::get('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'edit'])->name('jam-buka.edit');
+    Route::put('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'update'])->name('jam-buka.update');
 });
 
 // --- 5. RUTE KHUSUS ADMINISTRATOR (Middleware: role:admin) ---
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
-    // NOTE: Fitur Verifikasi Pengajuan & Manajemen Data dikembangkan pada masing-masing branch fitur terkait
+
+    // Verifikasi Pengajuan & Manajemen Pengguna (feature/jam-pengajuan)
+    Route::get('/pengajuan', [AdminPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{pengajuan}', [AdminPengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}/setujui', [AdminPengajuanController::class, 'setujui'])->name('pengajuan.setujui');
+    Route::post('/pengajuan/{pengajuan}/tolak', [AdminPengajuanController::class, 'tolak'])->name('pengajuan.tolak');
+    Route::resource('pengguna', AdminPenggunaController::class)->except(['show'])->parameters(['pengguna' => 'pengguna']);
 });

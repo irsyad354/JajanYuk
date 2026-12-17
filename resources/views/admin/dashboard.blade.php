@@ -77,6 +77,10 @@
                 <div class="font-bold text-secondary text-sm mb-1">Anggota 3: Modul Jam & Pengajuan</div>
                 <div class="text-[11px] text-primary font-semibold mb-2">Branch: <code>feature/jam-pengajuan</code></div>
                 <p class="text-gray-600">CRUD jam operasional buka/tutup/libur, alur verifikasi pengajuan admin, tolak & catatan alasan.</p>
+                <div class="mt-3 pt-3 border-t border-accent/60 flex flex-wrap items-center gap-2">
+                    <a href="{{ route('admin.pengajuan.index') }}" class="px-3 py-1.5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition">Verifikasi Pengajuan</a>
+                    <a href="{{ route('admin.pengguna.index') }}" class="px-3 py-1.5 rounded-xl bg-accent text-secondary font-semibold hover:bg-amber-200 transition">Kelola Pengguna</a>
+                </div>
             </div>
         </div>
     </div>
