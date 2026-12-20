@@ -8,7 +8,9 @@ use App\Http\Controllers\Customer\DashboardController as CustomerDashboardContro
 use App\Http\Controllers\Customer\RatingController as CustomerRatingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
+use App\Http\Controllers\Pemilik\FotoTempatController as PemilikFotoTempatController;
 use App\Http\Controllers\Pemilik\MenuController as PemilikMenuController;
+use App\Http\Controllers\Pemilik\TempatMakanController as PemilikTempatMakanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -66,9 +68,27 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
 // --- 4. RUTE KHUSUS PEMILIK TOKO (Middleware: role:pemilik_toko) ---
 Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemilik.')->group(function (): void {
     Route::get('/dashboard', [PemilikDashboardController::class, 'index'])->name('dashboard');
+
+    // CRUD Tempat Makan & Manajemen Status Draft
+    Route::resource('tempat-makan', PemilikTempatMakanController::class)
+        ->parameters(['tempat-makan' => 'tempatMakan']);
+    Route::patch('/tempat-makan/{tempatMakan}/status', [PemilikTempatMakanController::class, 'updateStatus'])
+        ->name('tempat-makan.status');
+
+    // Upload & Pengelolaan Galeri Foto Tempat Makan (foto_tempat)
+    Route::prefix('tempat-makan/{tempatMakan}/galeri')->name('tempat-makan.galeri.')->group(function (): void {
+        Route::get('/', [PemilikFotoTempatController::class, 'index'])->name('index');
+        Route::post('/', [PemilikFotoTempatController::class, 'store'])->name('store');
+        Route::patch('/{foto}', [PemilikFotoTempatController::class, 'update'])->name('update');
+        Route::patch('/{foto}/utama', [PemilikFotoTempatController::class, 'setUtama'])->name('utama');
+        Route::delete('/{foto}', [PemilikFotoTempatController::class, 'destroy'])->name('destroy');
+    });
+
+    // CRUD Menu Pemilik Toko
     Route::resource('menu', PemilikMenuController::class)->except(['show']);
-    Route::patch('/menu/{menu}/toggle-ketersediaan', [PemilikMenuController::class, 'toggleKetersediaan'])->name('menu.toggle');
-    // NOTE: Fitur CRUD Tempat Makan dikembangkan pada branch feature/tempat-makan
+    Route::patch('/menu/{menu}/toggle-ketersediaan', [PemilikMenuController::class, 'toggleKetersediaan'])
+        ->name('menu.toggle');
+
     // NOTE: Fitur CRUD Jam Operasional & Pengajuan dikembangkan pada branch feature/jam-pengajuan
 });
 
