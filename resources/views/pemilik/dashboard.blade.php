@@ -20,9 +20,13 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('pemilik.menu.index') }}"
+               class="px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-bold shadow-sm transition">
+                <i class="fa-solid fa-utensils mr-1.5"></i> Kelola Menu
+            </a>
             <button type="button" 
-                    class="px-5 py-2.5 rounded-full bg-primary text-white text-xs font-bold shadow-sm opacity-90 cursor-not-allowed"
+                    class="px-5 py-2.5 rounded-full bg-accent text-secondary text-xs font-bold shadow-sm opacity-90 cursor-not-allowed"
                     title="Fitur dikembangkan pada branch feature/tempat-makan">
                 <i class="fa-solid fa-plus mr-1"></i> Tambah Tempat Makan
             </button>
@@ -94,7 +98,11 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <a href="{{ route('pemilik.menu.index', ['tempat_makan_id' => $tempat->id]) }}"
+                               class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold transition">
+                                <i class="fa-solid fa-utensils mr-1"></i> Kelola Menu
+                            </a>
                             <a href="{{ route('tempat-makan.detail', $tempat->slug) }}" 
                                class="px-4 py-2 rounded-xl bg-accent hover:bg-amber-200 text-secondary text-xs font-semibold transition">
                                 <i class="fa-solid fa-eye mr-1"></i> Pratinjau
