@@ -21,7 +21,7 @@ class HomeController extends Controller
 
         $query = TempatMakan::query()
             ->where('status_publikasi', 'terbit')
-            ->with(['fotoUtama', 'jamBuka', 'menu.ratings', 'menu.kategori']);
+            ->with(['fotoUtama', 'fotoTempat', 'jamBuka', 'menu.ratings', 'menu.kategori']);
 
         if ($search) {
             $query->where(function ($q) use ($search): void {
@@ -53,7 +53,13 @@ class HomeController extends Controller
     {
         $tempatMakan = TempatMakan::where('slug', $slug)
             ->where('status_publikasi', 'terbit')
-            ->with(['fotoTempat', 'jamBuka', 'menu.ratings', 'menu.kategori', 'user'])
+            ->with([
+                'fotoTempat' => fn ($query) => $query->orderByDesc('is_utama')->latest('id'),
+                'jamBuka',
+                'menu.ratings',
+                'menu.kategori',
+                'user',
+            ])
             ->firstOrFail();
 
         return view('tempat-makan.detail', compact('tempatMakan'));
