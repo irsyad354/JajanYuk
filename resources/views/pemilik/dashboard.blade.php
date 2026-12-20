@@ -64,6 +64,17 @@
         @endforeach
     </div>
 
+    <!-- Jam Operasional & Pengajuan -->
+    <div class="p-5 rounded-3xl bg-white border border-accent shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="font-bold text-secondary">Jam Operasional dan Pengajuan</div>
+            <p class="text-xs text-gray-500 mt-0.5">Atur jam buka, ajukan tempat ke admin, dan lihat alasan jika ditolak.</p>
+        </div>
+        <a href="{{ route('pemilik.pengajuan.index') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-bold shadow-sm transition">
+            <i class="fa-regular fa-clock"></i> Buka Pengajuan dan Jam Buka
+        </a>
+    </div>
+
     <!-- Daftar Tempat Makan Pemilik -->
     <div class="bg-white rounded-3xl border border-accent p-6 sm:p-8 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">

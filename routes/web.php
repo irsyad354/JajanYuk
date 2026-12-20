@@ -3,13 +3,17 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
 use App\Http\Controllers\Admin\MenuController as AdminMenuController;
+use App\Http\Controllers\Admin\PengajuanController as AdminPengajuanController;
+use App\Http\Controllers\Admin\PenggunaController as AdminPenggunaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\Customer\RatingController as CustomerRatingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
 use App\Http\Controllers\Pemilik\FotoTempatController as PemilikFotoTempatController;
+use App\Http\Controllers\Pemilik\JamBukaController as PemilikJamBukaController;
 use App\Http\Controllers\Pemilik\MenuController as PemilikMenuController;
+use App\Http\Controllers\Pemilik\PengajuanController as PemilikPengajuanController;
 use App\Http\Controllers\Pemilik\TempatMakanController as PemilikTempatMakanController;
 use Illuminate\Support\Facades\Route;
 
@@ -89,13 +93,25 @@ Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemil
     Route::patch('/menu/{menu}/toggle-ketersediaan', [PemilikMenuController::class, 'toggleKetersediaan'])
         ->name('menu.toggle');
 
-    // NOTE: Fitur CRUD Jam Operasional & Pengajuan dikembangkan pada branch feature/jam-pengajuan
+    // Jam Operasional & Pengajuan (feature/jam-pengajuan)
+    Route::get('/pengajuan', [PemilikPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::post('/tempat-makan/{tempatMakan}/pengajuan', [PemilikPengajuanController::class, 'store'])->name('pengajuan.store');
+    Route::get('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'edit'])->name('jam-buka.edit');
+    Route::put('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'update'])->name('jam-buka.update');
 });
 
 // --- 5. RUTE KHUSUS ADMINISTRATOR (Middleware: role:admin) ---
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // Kategori & Menu (feature/menu-rating)
     Route::resource('kategori', AdminKategoriController::class)->except(['show']);
     Route::resource('menu', AdminMenuController::class)->except(['show']);
-    // NOTE: Fitur Verifikasi Pengajuan & Manajemen Data lainnya dikembangkan pada branch fitur terkait
+
+    // Verifikasi Pengajuan & Manajemen Pengguna (feature/jam-pengajuan)
+    Route::get('/pengajuan', [AdminPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{pengajuan}', [AdminPengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}/setujui', [AdminPengajuanController::class, 'setujui'])->name('pengajuan.setujui');
+    Route::post('/pengajuan/{pengajuan}/tolak', [AdminPengajuanController::class, 'tolak'])->name('pengajuan.tolak');
+    Route::resource('pengguna', AdminPenggunaController::class)->except(['show'])->parameters(['pengguna' => 'pengguna']);
 });
