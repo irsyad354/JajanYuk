@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
+use App\Http\Controllers\Admin\MenuController as AdminMenuController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
+use App\Http\Controllers\Customer\RatingController as CustomerRatingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
 use App\Http\Controllers\Pemilik\FotoTempatController as PemilikFotoTempatController;
+use App\Http\Controllers\Pemilik\MenuController as PemilikMenuController;
 use App\Http\Controllers\Pemilik\TempatMakanController as PemilikTempatMakanController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,14 +61,15 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 // --- 3. RUTE KHUSUS CUSTOMER (Middleware: role:customer) ---
 Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function (): void {
     Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('dashboard');
-    // NOTE: Fitur CRUD Rating menu makanan akan dikembangkan pada branch feature/menu-rating
+    Route::post('/menu/{menu}/rating', [CustomerRatingController::class, 'store'])->name('rating.store');
+    Route::delete('/rating/{rating}', [CustomerRatingController::class, 'destroy'])->name('rating.destroy');
 });
 
 // --- 4. RUTE KHUSUS PEMILIK TOKO (Middleware: role:pemilik_toko) ---
 Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemilik.')->group(function (): void {
     Route::get('/dashboard', [PemilikDashboardController::class, 'index'])->name('dashboard');
 
-    // CRUD Tempat Makan & Manajemen Status Draft (feature/tempat-makan)
+    // CRUD Tempat Makan & Manajemen Status Draft
     Route::resource('tempat-makan', PemilikTempatMakanController::class)
         ->parameters(['tempat-makan' => 'tempatMakan']);
     Route::patch('/tempat-makan/{tempatMakan}/status', [PemilikTempatMakanController::class, 'updateStatus'])
@@ -79,12 +84,18 @@ Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemil
         Route::delete('/{foto}', [PemilikFotoTempatController::class, 'destroy'])->name('destroy');
     });
 
-    // NOTE: Fitur CRUD Menu & Kategori dikembangkan pada branch feature/menu-rating
+    // CRUD Menu Pemilik Toko
+    Route::resource('menu', PemilikMenuController::class)->except(['show']);
+    Route::patch('/menu/{menu}/toggle-ketersediaan', [PemilikMenuController::class, 'toggleKetersediaan'])
+        ->name('menu.toggle');
+
     // NOTE: Fitur CRUD Jam Operasional & Pengajuan dikembangkan pada branch feature/jam-pengajuan
 });
 
 // --- 5. RUTE KHUSUS ADMINISTRATOR (Middleware: role:admin) ---
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
-    // NOTE: Fitur Verifikasi Pengajuan & Manajemen Data dikembangkan pada masing-masing branch fitur terkait
+    Route::resource('kategori', AdminKategoriController::class)->except(['show']);
+    Route::resource('menu', AdminMenuController::class)->except(['show']);
+    // NOTE: Fitur Verifikasi Pengajuan & Manajemen Data lainnya dikembangkan pada branch fitur terkait
 });

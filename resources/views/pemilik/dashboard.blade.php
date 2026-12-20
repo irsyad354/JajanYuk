@@ -29,6 +29,10 @@
                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-bold shadow-sm transition">
                 <i class="fa-solid fa-plus"></i> Tambah Tempat Makan
             </a>
+            <a href="{{ route('pemilik.menu.index') }}"
+               class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-secondary hover:bg-gray-800 text-white text-xs font-bold shadow-sm transition">
+                <i class="fa-solid fa-utensils"></i> Kelola Menu
+            </a>
         </div>
     </div>
 
@@ -163,6 +167,14 @@
                             <a href="{{ route('pemilik.tempat-makan.show', $tempat) }}"
                                class="px-3.5 py-2 rounded-xl bg-accent hover:bg-amber-200 text-secondary text-xs font-semibold transition">
                                 <i class="fa-solid fa-eye mr-1"></i> Kelola
+                            </a>
+                            <a href="{{ route('pemilik.menu.index', ['tempat_makan_id' => $tempat->id]) }}"
+                               class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold transition">
+                                <i class="fa-solid fa-utensils mr-1"></i> Kelola Menu
+                            </a>
+                            <a href="{{ route('tempat-makan.detail', $tempat->slug) }}"
+                               class="px-4 py-2 rounded-xl bg-accent hover:bg-amber-200 text-secondary text-xs font-semibold transition">
+                                <i class="fa-solid fa-eye mr-1"></i> Pratinjau
                             </a>
                             <a href="{{ route('pemilik.tempat-makan.edit', $tempat) }}"
                                class="px-3.5 py-2 rounded-xl bg-bglight border border-accent hover:border-primary text-secondary text-xs font-semibold transition">
