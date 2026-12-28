@@ -6,28 +6,25 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('tempat_makan', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            // Boleh kosong: data awal yang diinput admin belum memiliki pemilik (FR-12.2).
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('nama', 150);
             $table->string('slug', 180)->unique();
             $table->text('deskripsi')->nullable();
-            $table->text('alamat');
+            $table->text('alamat')->nullable();
             $table->text('google_maps_url')->nullable();
-            $table->enum('status_publikasi', ['draft', 'menunggu_verifikasi', 'terbit', 'ditolak'])->default('menunggu_verifikasi');
-            $table->text('alasan_penolakan')->nullable();
+            $table->string('no_telp', 20)->nullable();
+            $table->enum('status', ['draft', 'menunggu', 'terbit', 'ditolak', 'disembunyikan'])->default('draft')->index();
+            $table->timestamp('menu_diperbarui_pada')->nullable();
+            $table->timestamp('diterbitkan_pada')->nullable();
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('tempat_makan');
