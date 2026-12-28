@@ -7,35 +7,23 @@ use App\Models\User;
 
 class TempatMakanPolicy
 {
-    /**
-     * Menentukan apakah pengguna dapat melihat pratinjau/detail pengelolaan tempat makan.
-     */
-    public function view(User $user, TempatMakan $tempatMakan): bool
+    public function view(User $user, TempatMakan $tempat): bool
     {
-        return $user->isAdmin() || ($user->isPemilikToko() && $tempatMakan->user_id === $user->id);
+        return $user->isAdmin() || ($user->isPemilikToko() && $tempat->user_id === $user->id);
     }
 
     /**
-     * Menentukan apakah pengguna dapat membuat tempat makan baru.
+     * Pemilik hanya mengubah data miliknya dan tidak saat status Menunggu (OQ-8),
+     * supaya admin selalu menyetujui versi yang ia periksa.
      */
-    public function create(User $user): bool
+    public function update(User $user, TempatMakan $tempat): bool
     {
-        return $user->isPemilikToko();
-    }
+        if ($user->isAdmin()) {
+            return true;
+        }
 
-    /**
-     * Menentukan apakah pengguna dapat mengubah tempat makan beserta galeri fotonya.
-     */
-    public function update(User $user, TempatMakan $tempatMakan): bool
-    {
-        return $user->isPemilikToko() && $tempatMakan->user_id === $user->id;
-    }
-
-    /**
-     * Menentukan apakah pengguna dapat menghapus tempat makan miliknya.
-     */
-    public function delete(User $user, TempatMakan $tempatMakan): bool
-    {
-        return $user->isPemilikToko() && $tempatMakan->user_id === $user->id;
+        return $user->isPemilikToko()
+            && $tempat->user_id === $user->id
+            && $tempat->status !== 'menunggu';
     }
 }

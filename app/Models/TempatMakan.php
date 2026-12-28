@@ -2,179 +2,282 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\JamOperasional;
+use App\Support\Kampus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class TempatMakan extends Model
 {
-    use HasFactory;
-
-    public const STATUS_DRAFT = 'draft';
-
-    public const STATUS_MENUNGGU_VERIFIKASI = 'menunggu_verifikasi';
-
-    public const STATUS_TERBIT = 'terbit';
-
-    public const STATUS_DITOLAK = 'ditolak';
-
-    public const DEFAULT_FOTO_URL = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80';
-
-    /**
-     * Nama tabel di database.
-     *
-     * @var string
-     */
     protected $table = 'tempat_makan';
 
-    /**
-     * Atribut yang dapat diisi secara massal.
-     *
-     * @var list<string>
-     */
-    protected $fillable = [
-        'user_id',
-        'nama',
-        'slug',
-        'deskripsi',
-        'alamat',
-        'google_maps_url',
-        'status_publikasi',
-        'alasan_penolakan',
+    public const STATUS_LABEL = [
+        'draft' => 'Draf',
+        'menunggu' => 'Menunggu',
+        'terbit' => 'Terbit',
+        'ditolak' => 'Ditolak',
+        'disembunyikan' => 'Disembunyikan',
     ];
 
-    /**
-     * Pemilik tempat makan (User dengan role pemilik_toko).
-     */
-    public function user(): BelongsTo
+    public const MAKS_FOTO_TEMPAT = 5;
+
+    public const MAKS_FOTO_MAKANAN = 10;
+
+    /** Pola domain Google Maps yang diterima (FR-07.2). */
+    public const POLA_MAPS = '#^https?://((www\.)?google\.[a-z.]+/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl/maps)(/|\?|$)#i';
+
+    protected $fillable = [
+        'user_id', 'nama', 'slug', 'deskripsi', 'alamat', 'google_maps_url', 'latitude', 'longitude', 'no_telp',
+        'status', 'menu_diperbarui_pada', 'diterbitkan_pada',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'menu_diperbarui_pada' => 'datetime',
+            'diterbitkan_pada' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (TempatMakan $tempat): void {
+            $tempat->slug ??= static::slugUnik($tempat->nama);
+        });
+
+        static::created(function (TempatMakan $tempat): void {
+            if ($tempat->jamBuka()->doesntExist()) {
+                foreach (range(0, 6) as $hari) {
+                    $tempat->jamBuka()->create(['hari' => $hari]);
+                }
+            }
+        });
+
+        // Hapus file foto lokal ikut terhapus (relasi DB dihapus lewat cascade).
+        static::deleting(function (TempatMakan $tempat): void {
+            $tempat->fotoTempat->each->delete();
+            $tempat->menu->each->delete();
+        });
+    }
+
+    public static function slugUnik(string $nama): string
+    {
+        $dasar = Str::slug($nama) ?: 'tempat';
+        $slug = $dasar;
+        $i = 2;
+        while (static::where('slug', $slug)->exists()) {
+            $slug = $dasar.'-'.$i++;
+        }
+
+        return $slug;
+    }
+
+    public function scopeTerbit(Builder $query): Builder
+    {
+        return $query->where('status', 'terbit');
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'id';
+    }
+
+    public function pemilik(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    /**
-     * Seluruh menu yang dimiliki tempat makan ini.
-     */
     public function menu(): HasMany
     {
         return $this->hasMany(Menu::class, 'tempat_makan_id');
     }
 
-    /**
-     * Jadwal jam operasional tempat makan.
-     */
     public function jamBuka(): HasMany
     {
-        return $this->hasMany(JamBuka::class, 'tempat_makan_id');
+        return $this->hasMany(JamBuka::class, 'tempat_makan_id')->orderBy('hari');
     }
 
-    /**
-     * Galeri foto tempat makan.
-     */
     public function fotoTempat(): HasMany
     {
-        return $this->hasMany(FotoTempat::class, 'tempat_makan_id');
+        return $this->hasMany(FotoTempat::class, 'tempat_makan_id')->orderBy('urutan')->orderBy('id');
     }
 
-    /**
-     * Foto utama tempat makan.
-     */
     public function fotoUtama(): HasOne
     {
-        return $this->hasOne(FotoTempat::class, 'tempat_makan_id')->where('is_utama', true);
+        return $this->hasOne(FotoTempat::class, 'tempat_makan_id')
+            ->where('jenis', 'tempat')
+            ->orderBy('urutan')
+            ->orderBy('id');
     }
 
-    /**
-     * Riwayat pengajuan verifikasi tempat makan.
-     */
     public function pengajuan(): HasMany
     {
-        return $this->hasMany(Pengajuan::class, 'tempat_makan_id');
+        return $this->hasMany(Pengajuan::class, 'tempat_makan_id')->latest('id');
+    }
+
+    public function pengajuanTerakhir(): HasOne
+    {
+        return $this->hasOne(Pengajuan::class, 'tempat_makan_id')->latestOfMany();
+    }
+
+    public function ratings(): HasManyThrough
+    {
+        return $this->hasManyThrough(Rating::class, Menu::class, 'tempat_makan_id', 'menu_id');
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUS_LABEL[$this->status] ?? $this->status;
+    }
+
+    /** Tautan Maps, dengan fallback pencarian dari nama + alamat (FR-05.2). */
+    public function getMapsUrlAttribute(): string
+    {
+        if ($this->google_maps_url) {
+            return $this->google_maps_url;
+        }
+
+        return 'https://www.google.com/maps/search/?api=1&query='.urlencode(trim($this->nama.' '.$this->alamat));
+    }
+
+    public function getPunyaKoordinatAttribute(): bool
+    {
+        return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /** Jarak garis lurus dari kampus (km), null jika belum dipetakan. */
+    public function jarakKampusKm(): ?float
+    {
+        return $this->punya_koordinat ? Kampus::jarakKm($this->latitude, $this->longitude) : null;
+    }
+
+    /** Nomor warna tetap milik tempat ini, dipakai di kartu, pin, dan halaman detail. */
+    public function getWarnaAttribute(): int
+    {
+        return $this->id % 5;
+    }
+
+    /** Gambar piring dari nama tempat, atau dari kategori yang paling banyak menunya. Camilan dan minuman hanya dipakai jika tidak ada yang lain. */
+    public function getPiringAttribute(): string
+    {
+        $jumlah = $this->menu->countBy(fn (Menu $m) => $m->kategori?->icon ?? 'nasi');
+
+        // Nama tempat paling jujur: "Mie Ayam Roman" tampil dengan mie walau baksonya lebih banyak.
+        preg_match_all('/'.implode('|', array_keys(Kategori::GAMBAR)).'/', mb_strtolower($this->nama), $disebut);
+        foreach ($disebut[0] as $icon) {
+            if ($jumlah->has($icon)) {
+                return Kategori::urlPiring($icon);
+            }
+        }
+
+        $utama = $jumlah->except(['camilan', 'minuman']);
+
+        return Kategori::urlPiring(($utama->isEmpty() ? $jumlah : $utama)->sortDesc()->keys()->first());
+    }
+
+    /** Tautan rute Google Maps menuju titik pin. */
+    public function getRuteUrlAttribute(): ?string
+    {
+        return $this->punya_koordinat
+            ? 'https://www.google.com/maps/dir/?api=1&destination='.$this->latitude.','.$this->longitude
+            : null;
     }
 
     /**
-     * Status apakah tempat makan sudah diterbitkan secara publik.
+     * Data satu pin untuk peta JajanYuk.
+     *
+     * @return array<string, mixed>
      */
-    public function isTerbit(): bool
+    public function keDataPeta(?int $hargaMin = null, ?int $hargaMax = null): array
     {
-        return $this->status_publikasi === self::STATUS_TERBIT;
+        return [
+            'slug' => $this->slug,
+            'nama' => $this->nama,
+            'alamat' => $this->alamat,
+            'lat' => $this->latitude,
+            'lng' => $this->longitude,
+            'foto' => $this->fotoUtama?->url ?? $this->piring,
+            'warna' => $this->warna,
+            'hargaMin' => $hargaMin ?? $this->menu_min_harga,
+            'hargaMax' => $hargaMax ?? $this->menu_max_harga,
+            'buka' => $this->isBukaSekarang(),
+            'jarak' => round($this->jarakKampusKm() ?? 0, 2),
+            'url' => route('tempat.show', $this->slug),
+            'rute' => $this->rute_url,
+        ];
     }
 
-    /**
-     * Status apakah tempat makan masih berupa draft.
-     */
-    public function isDraft(): bool
+    public function getWhatsappUrlAttribute(): ?string
     {
-        return $this->status_publikasi === self::STATUS_DRAFT;
+        if (! $this->no_telp) {
+            return null;
+        }
+
+        $nomor = preg_replace('/\D/', '', $this->no_telp);
+        if (str_starts_with($nomor, '0')) {
+            $nomor = '62'.substr($nomor, 1);
+        }
+
+        return 'https://wa.me/'.$nomor;
     }
 
-    /**
-     * Status apakah tempat makan sedang menunggu verifikasi admin.
-     */
-    public function isMenungguVerifikasi(): bool
+    public function isBukaSekarang(): ?bool
     {
-        return $this->status_publikasi === self::STATUS_MENUNGGU_VERIFIKASI;
+        return JamOperasional::bukaPada($this->jamBuka, now('Asia/Jakarta'));
     }
 
-    /**
-     * Status apakah pengajuan tempat makan ditolak admin.
-     */
-    public function isDitolak(): bool
+    /** Kalimat status untuk kartu dan halaman detail, null jika jamnya belum diisi. */
+    public function getStatusBukaAttribute(): ?string
     {
-        return $this->status_publikasi === self::STATUS_DITOLAK;
-    }
-
-    /**
-     * Label status publikasi yang ramah pengguna.
-     */
-    public function statusLabel(): string
-    {
-        return match ($this->status_publikasi) {
-            self::STATUS_TERBIT => 'Terbit (Publik)',
-            self::STATUS_MENUNGGU_VERIFIKASI => 'Menunggu Verifikasi Admin',
-            self::STATUS_DITOLAK => 'Ditolak',
-            default => 'Draft',
+        return match ($this->isBukaSekarang()) {
+            true => 'Buka sekarang',
+            false => 'Sedang tutup',
+            default => $this->jamHariIni()?->jam_buka ? 'Buka '.$this->jamHariIni()->label : null,
         };
     }
 
-    /**
-     * URL foto utama atau foto pertama tempat makan (dengan fallback default).
-     */
-    public function fotoUtamaUrl(): string
+    public function jamHariIni(): ?JamBuka
     {
-        $foto = $this->fotoUtama;
-
-        if (! $foto && $this->relationLoaded('fotoTempat')) {
-            $foto = $this->fotoTempat->first();
-        }
-
-        return $foto ? $foto->url : self::DEFAULT_FOTO_URL;
+        return $this->jamBuka->firstWhere('hari', JamOperasional::indeksHari(now('Asia/Jakarta')));
     }
 
     /**
-     * Membuat slug unik dari nama tempat makan.
+     * Daftar kekurangan data sebelum boleh diajukan/diterbitkan (FR-09.1, OQ-9).
+     *
+     * @return list<string>
      */
-    public static function generateUniqueSlug(string $nama, ?int $ignoreId = null): string
+    public function kekurangan(): array
     {
-        $baseSlug = Str::slug($nama);
-        if ($baseSlug === '') {
-            $baseSlug = 'tempat-makan';
+        $kurang = [];
+
+        if (blank($this->nama)) {
+            $kurang[] = 'Nama tempat';
+        }
+        if (blank($this->alamat)) {
+            $kurang[] = 'Alamat';
+        }
+        if (blank($this->google_maps_url) || ! preg_match(self::POLA_MAPS, $this->google_maps_url)) {
+            $kurang[] = 'Tautan Google Maps yang valid';
         }
 
-        $baseSlug = Str::limit($baseSlug, 160, '');
-        $slug = $baseSlug;
-        $counter = 2;
-
-        while (static::query()
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
-            ->where('slug', $slug)
-            ->exists()) {
-            $slug = "{$baseSlug}-{$counter}";
-            $counter++;
+        $jam = $this->jamBuka;
+        if ($jam->count() < 7 || $jam->contains(fn (JamBuka $j) => ! $j->lengkap)) {
+            $kurang[] = 'Jam buka untuk 7 hari';
+        }
+        if ($this->fotoTempat->where('jenis', 'tempat')->isEmpty()) {
+            $kurang[] = 'Minimal 1 foto tempat';
+        }
+        if ($this->menu->isEmpty()) {
+            $kurang[] = 'Minimal 1 menu';
         }
 
-        return $slug;
+        return $kurang;
     }
 }
