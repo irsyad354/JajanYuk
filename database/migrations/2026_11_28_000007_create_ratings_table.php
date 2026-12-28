@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('ratings', function (Blueprint $table) {
@@ -18,14 +15,11 @@ return new class extends Migration
             $table->unsignedTinyInteger('rating'); // 1 sampai 5
             $table->timestamps();
 
-            // Setiap customer hanya boleh memiliki satu rating aktif untuk satu menu
+            // Satu customer hanya memiliki satu rating aktif per menu.
             $table->unique(['user_id', 'menu_id']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('ratings');

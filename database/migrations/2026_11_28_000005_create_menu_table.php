@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('menu', function (Blueprint $table) {
@@ -16,17 +13,16 @@ return new class extends Migration
             $table->foreignId('tempat_makan_id')->constrained('tempat_makan')->cascadeOnDelete();
             $table->foreignId('kategori_id')->constrained('kategori')->restrictOnDelete();
             $table->string('nama_menu', 150);
-            $table->decimal('harga', 12, 2);
+            $table->unsignedInteger('harga'); // Rupiah, bilangan bulat
             $table->text('deskripsi')->nullable();
             $table->string('foto')->nullable();
             $table->boolean('is_tersedia')->default(true);
             $table->timestamps();
+
+            $table->index(['tempat_makan_id', 'harga']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('menu');
