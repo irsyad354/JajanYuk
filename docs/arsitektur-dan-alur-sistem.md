@@ -9,7 +9,8 @@ Dokumentasi ini merangkum perancangan teknis fondasi project **JajanYuk – Webs
 - **Judul:** Website Rekomendasi Tempat Makan di Sekitar UMS
 - **Tagline:** Temukan Makanan Favoritmu, Yuk!
 - **Radius Lokasi:** Sekitar 3 km dari Universitas Muhammadiyah Surakarta (Pabelan, Gonilan, Kartasura, Mendungan).
-- **Format Peta:** Menggunakan alamat teks lengkap dan tautan langsung Google Maps (tanpa peta interaktif).
+- **Format Peta:** Peta interaktif Leaflet + OpenStreetMap di beranda, halaman detail, dan form tempat. Rute dibuka lewat tautan Google Maps.
+- **Teknologi:** Laravel 13, Blade, Tailwind CSS 4 lewat Vite, MySQL.
 - **Mekanisme Rating:** Rating (skala 1-5) diberikan per-menu makanan, bukan keseluruhan tempat makan. 1 customer hanya memiliki 1 rating aktif per menu (dapat diperbarui).
 
 ---
@@ -22,13 +23,16 @@ Dokumentasi ini merangkum perancangan teknis fondasi project **JajanYuk – Webs
 | Cari & Filter Kategori/Harga | ✅ (Tanpa Login) | ✅ | ✅ |
 | Lihat Rating Menu | ✅ (Tanpa Login) | ✅ | ✅ |
 | Beri / Ubah Rating Menu | ✅ (Wajib Login) | ❌ | ❌ |
+| Lihat Detail Menu | ✅ (Tanpa Login) | ✅ | ✅ |
+| Ganti Kata Sandi lewat Email | ✅ | ✅ | ✅ |
 | Registrasi Akun Mandiri | ✅ (Publik) | ✅ (Publik) | ❌ (Internal) |
 | Kelola Tempat Makan Sendiri | ❌ | ✅ | ✅ (Semua Tempat) |
 | Kelola Menu & Harga Sendiri | ❌ | ✅ (Langsung Terbit) | ✅ (Semua Menu) |
 | Kelola Jam Operasional | ❌ | ✅ (Milik Sendiri) | ✅ (Semua Tempat) |
 | Ajukan Verifikasi Tempat | ❌ | ✅ (Termasuk Ajukan Ulang) | ❌ |
 | Setujui / Tolak Pengajuan | ❌ | ❌ | ✅ |
-| Kelola Akun Pemilik Toko | ❌ | ❌ | ✅ |
+| Kelola Akun Pemilik Toko dan Customer | ❌ | ❌ | ✅ |
+| Kelola Kategori, Hapus Rating | ❌ | ❌ | ✅ |
 
 ---
 
@@ -53,24 +57,34 @@ erDiagram
 
 ### Penjelasan Constraints:
 1. `ratings`: Memiliki unique constraint composite `['user_id', 'menu_id']` untuk memastikan satu pengguna customer hanya memiliki satu rating aktif per menu.
-2. `tempat_makan.user_id`: Foreign key ke `users(id)` dengan `cascadeOnDelete`.
+2. `tempat_makan.user_id`: Foreign key ke `users(id)` dengan `nullOnDelete`, jadi tempat tetap ada jika akun pemiliknya dihapus.
 3. `menu.kategori_id`: Foreign key ke `kategori(id)` dengan `restrictOnDelete`.
 4. `pengajuan.tempat_makan_id`: Foreign key ke `tempat_makan(id)` dengan `cascadeOnDelete`.
 
 ---
 
 ## 4. Alur Autentikasi & Navigasi
-1. Pengunjung masuk ke halaman utama (`/`). Di pojok kanan atas hanya terdapat satu tombol **Login**.
-2. Mengklik tombol Login mengarahkan pengunjung ke `/auth/pilih-peran` untuk memilih salah satu dari 3 jenis akun:
+1. Pengunjung masuk ke halaman awal (`/`), lalu ke peta (`/peta`). Tautan **Masuk** ada di dalam tombol Menu di pojok kiri atas.
+2. Mengklik Masuk mengarahkan pengunjung ke `/auth/pilih-peran` untuk memilih salah satu dari 3 jenis akun:
    - **Customer** -> `/auth/customer/login`
    - **Pemilik Toko** -> `/auth/pemilik/login`
    - **Admin** -> `/auth/admin/login`
 3. Halaman registrasi publik tersedia untuk Customer (`/auth/customer/register`) dan Pemilik Toko (`/auth/pemilik/register`). Administrator tidak memiliki registrasi publik.
-4. Setelah login berhasil, pengguna diarahkan ke dashboard masing-masing peran melalui middleware `role`.
+4. Lupa kata sandi: `/auth/lupa-sandi` mengirim tautan sekali pakai yang berlaku 60 menit ke `/auth/sandi-baru/{token}`.
+5. Setelah login berhasil, pengguna diarahkan ke dashboard masing-masing peran melalui middleware `role`.
 
 ---
 
-## 5. Rencana Pembagian Cabang Pengembangan (Branches)
+## 5. Pencarian, Peta, dan Jam Buka
+1. Halaman awal `/` (`SambutanController`) memperkenalkan kategori dan warung yang sedang buka. Peta dan pencarian ada di `/peta` (`HomeController@index`), yang menyaring tempat berstatus `terbit`. Filter kategori dan harga berlaku per menu: tempat tampil jika minimal satu menunya memenuhi semua filter.
+2. `resources/js/beranda.js` memuat ulang daftar dan pin tanpa berpindah halaman. Tanpa JavaScript, form tetap bekerja.
+3. `resources/js/peta.js` menggabungkan pin yang bertumpuk menjadi satu pin berangka sampai peta cukup dekat.
+4. Status buka dihitung `app/Support/JamOperasional.php` dalam WIB. Jam tutup sama dengan jam buka berarti 24 jam, lebih awal berarti lewat tengah malam, kosong berarti buka sampai habis.
+5. `php artisan tempat:ambil-titik` mengisi koordinat dari tautan Google Maps dan menanyakan titik yang tidak terbaca.
+
+---
+
+## 6. Rencana Pembagian Cabang Pengembangan (Branches)
 
 | Branch Git | Tanggung Jawab Anggota | Modul Utama |
 | :--- | :--- | :--- |

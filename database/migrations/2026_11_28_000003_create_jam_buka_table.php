@@ -6,25 +6,21 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('jam_buka', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tempat_makan_id')->constrained('tempat_makan')->cascadeOnDelete();
-            $table->string('hari', 20);
+            $table->unsignedTinyInteger('hari'); // 0 = Senin ... 6 = Minggu
             $table->time('jam_buka')->nullable();
             $table->time('jam_tutup')->nullable();
-            $table->boolean('is_libur')->default(false);
+            $table->boolean('tutup_seharian')->default(false);
             $table->timestamps();
+
+            $table->unique(['tempat_makan_id', 'hari']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('jam_buka');

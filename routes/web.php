@@ -1,117 +1,124 @@
 <?php
 
-use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
-use App\Http\Controllers\Admin\MenuController as AdminMenuController;
-use App\Http\Controllers\Admin\PengajuanController as AdminPengajuanController;
-use App\Http\Controllers\Admin\PenggunaController as AdminPenggunaController;
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
-use App\Http\Controllers\Customer\RatingController as CustomerRatingController;
+use App\Http\Controllers\Customer;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\Pemilik\DashboardController as PemilikDashboardController;
-use App\Http\Controllers\Pemilik\FotoTempatController as PemilikFotoTempatController;
-use App\Http\Controllers\Pemilik\JamBukaController as PemilikJamBukaController;
-use App\Http\Controllers\Pemilik\MenuController as PemilikMenuController;
-use App\Http\Controllers\Pemilik\PengajuanController as PemilikPengajuanController;
-use App\Http\Controllers\Pemilik\TempatMakanController as PemilikTempatMakanController;
+use App\Http\Controllers\Kelola;
+use App\Http\Controllers\LupaSandiController;
+use App\Http\Controllers\Pemilik;
+use App\Http\Controllers\RatingController;
+use App\Http\Controllers\SambutanController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | Web Routes - JajanYuk
 |--------------------------------------------------------------------------
-|
-| Routing fondasi untuk Website Rekomendasi Tempat Makan Sekitar UMS.
-| Rute dipisahkan secara rapi untuk Publik, Customer, Pemilik Toko, dan Admin.
-|
 */
 
-// --- 1. RUTE PUBLIK (Dapat diakses tanpa login) ---
-Route::get('/', [HomeController::class, 'index'])->name('home');
+// --- 1. PUBLIK (tanpa login) ---
+Route::get('/', SambutanController::class)->name('sambutan');
+Route::get('/peta', [HomeController::class, 'index'])->name('home');
+Route::get('/tempat/{slug}', [HomeController::class, 'detail'])->name('tempat.show');
+Route::get('/tempat/{slug}/menu/{menu}', [HomeController::class, 'menu'])->whereNumber('menu')->name('menu.show');
 Route::get('/login', fn () => redirect()->route('auth.select-role'))->name('login');
-Route::get('/tempat-makan/{slug}', [HomeController::class, 'detail'])->name('tempat-makan.detail');
 
-// --- 2. RUTE AUTENTIKASI ---
-Route::prefix('auth')->name('auth.')->group(function (): void {
-    // Halaman pemilih peran login
+// --- 2. AUTENTIKASI ---
+Route::middleware('guest')->prefix('auth')->name('auth.')->group(function (): void {
     Route::get('/pilih-peran', [AuthController::class, 'selectRole'])->name('select-role');
 
-    // Autentikasi Customer
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('/login', [AuthController::class, 'showCustomerLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'loginCustomer'])->name('login.submit');
+        Route::post('/login', [AuthController::class, 'loginCustomer'])->middleware('throttle:5,15')->name('login.submit');
         Route::get('/register', [AuthController::class, 'showCustomerRegister'])->name('register');
         Route::post('/register', [AuthController::class, 'registerCustomer'])->name('register.submit');
     });
 
-    // Autentikasi Pemilik Toko
     Route::prefix('pemilik')->name('pemilik.')->group(function (): void {
         Route::get('/login', [AuthController::class, 'showPemilikLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'loginPemilik'])->name('login.submit');
+        Route::post('/login', [AuthController::class, 'loginPemilik'])->middleware('throttle:5,15')->name('login.submit');
         Route::get('/register', [AuthController::class, 'showPemilikRegister'])->name('register');
         Route::post('/register', [AuthController::class, 'registerPemilik'])->name('register.submit');
     });
 
-    // Autentikasi Admin (tanpa registrasi publik)
+    Route::get('/lupa-sandi', [LupaSandiController::class, 'form'])->name('lupa-sandi');
+    Route::post('/lupa-sandi', [LupaSandiController::class, 'kirim'])->middleware('throttle:5,15')->name('lupa-sandi.kirim');
+    Route::get('/sandi-baru/{token}', [LupaSandiController::class, 'formBaru'])->name('sandi-baru');
+    Route::post('/sandi-baru', [LupaSandiController::class, 'simpan'])->middleware('throttle:5,15')->name('sandi-baru.simpan');
+
+    // Admin tanpa registrasi publik (akun dibuat lewat seeder).
     Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/login', [AuthController::class, 'showAdminLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'loginAdmin'])->name('login.submit');
+        Route::post('/login', [AuthController::class, 'loginAdmin'])->middleware('throttle:5,15')->name('login.submit');
     });
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-// --- 3. RUTE KHUSUS CUSTOMER (Middleware: role:customer) ---
-Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function (): void {
-    Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('dashboard');
-    Route::post('/menu/{menu}/rating', [CustomerRatingController::class, 'store'])->name('rating.store');
-    Route::delete('/rating/{rating}', [CustomerRatingController::class, 'destroy'])->name('rating.destroy');
+// --- 3. CUSTOMER ---
+Route::middleware(['auth', 'role:customer'])->group(function (): void {
+    Route::get('/customer/dashboard', [Customer\DashboardController::class, 'index'])->name('customer.dashboard');
+    Route::post('/menu/{menu}/rating', [RatingController::class, 'store'])->name('rating.store');
+    Route::delete('/menu/{menu}/rating', [RatingController::class, 'destroy'])->name('rating.destroy');
 });
 
-// --- 4. RUTE KHUSUS PEMILIK TOKO (Middleware: role:pemilik_toko) ---
+// --- 4. PEMILIK TOKO ---
 Route::middleware(['auth', 'role:pemilik_toko'])->prefix('pemilik')->name('pemilik.')->group(function (): void {
-    Route::get('/dashboard', [PemilikDashboardController::class, 'index'])->name('dashboard');
-
-    // CRUD Tempat Makan & Manajemen Status Draft
-    Route::resource('tempat-makan', PemilikTempatMakanController::class)
-        ->parameters(['tempat-makan' => 'tempatMakan']);
-    Route::patch('/tempat-makan/{tempatMakan}/status', [PemilikTempatMakanController::class, 'updateStatus'])
-        ->name('tempat-makan.status');
-
-    // Upload & Pengelolaan Galeri Foto Tempat Makan (foto_tempat)
-    Route::prefix('tempat-makan/{tempatMakan}/galeri')->name('tempat-makan.galeri.')->group(function (): void {
-        Route::get('/', [PemilikFotoTempatController::class, 'index'])->name('index');
-        Route::post('/', [PemilikFotoTempatController::class, 'store'])->name('store');
-        Route::patch('/{foto}', [PemilikFotoTempatController::class, 'update'])->name('update');
-        Route::patch('/{foto}/utama', [PemilikFotoTempatController::class, 'setUtama'])->name('utama');
-        Route::delete('/{foto}', [PemilikFotoTempatController::class, 'destroy'])->name('destroy');
-    });
-
-    // CRUD Menu Pemilik Toko
-    Route::resource('menu', PemilikMenuController::class)->except(['show']);
-    Route::patch('/menu/{menu}/toggle-ketersediaan', [PemilikMenuController::class, 'toggleKetersediaan'])
-        ->name('menu.toggle');
-
-    // Jam Operasional & Pengajuan (feature/jam-pengajuan)
-    Route::get('/pengajuan', [PemilikPengajuanController::class, 'index'])->name('pengajuan.index');
-    Route::post('/tempat-makan/{tempatMakan}/pengajuan', [PemilikPengajuanController::class, 'store'])->name('pengajuan.store');
-    Route::get('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'edit'])->name('jam-buka.edit');
-    Route::put('/tempat-makan/{tempatMakan}/jam-buka', [PemilikJamBukaController::class, 'update'])->name('jam-buka.update');
+    Route::get('/dashboard', [Pemilik\DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/tempat/{tempat}/ajukan', [Pemilik\PengajuanController::class, 'ajukan'])->name('pengajuan.ajukan');
+    Route::post('/tempat/{tempat}/tarik', [Pemilik\PengajuanController::class, 'tarik'])->name('pengajuan.tarik');
 });
 
-// --- 5. RUTE KHUSUS ADMINISTRATOR (Middleware: role:admin) ---
+// --- 5. KELOLA DATA TEMPAT (pemilik untuk miliknya, admin untuk semua; diatur Policy) ---
+Route::middleware(['auth', 'role:pemilik_toko,admin'])->prefix('kelola')->name('kelola.')->group(function (): void {
+    Route::get('/tempat/baru', [Kelola\TempatController::class, 'create'])->name('tempat.create');
+    Route::post('/tempat', [Kelola\TempatController::class, 'store'])->name('tempat.store');
+    Route::get('/tempat/{tempat}', [Kelola\TempatController::class, 'edit'])->name('tempat.edit');
+    Route::put('/tempat/{tempat}', [Kelola\TempatController::class, 'update'])->name('tempat.update');
+
+    Route::post('/tempat/{tempat}/foto', [Kelola\FotoController::class, 'store'])->name('foto.store');
+    Route::post('/tempat/{tempat}/foto/{foto}/utama', [Kelola\FotoController::class, 'utama'])->name('foto.utama');
+    Route::delete('/tempat/{tempat}/foto/{foto}', [Kelola\FotoController::class, 'destroy'])->name('foto.destroy');
+
+    Route::get('/tempat/{tempat}/menu/baru', [Kelola\MenuController::class, 'create'])->name('menu.create');
+    Route::post('/tempat/{tempat}/menu', [Kelola\MenuController::class, 'store'])->name('menu.store');
+    Route::get('/tempat/{tempat}/menu/{menu}', [Kelola\MenuController::class, 'edit'])->name('menu.edit');
+    Route::put('/tempat/{tempat}/menu/{menu}', [Kelola\MenuController::class, 'update'])->name('menu.update');
+    Route::delete('/tempat/{tempat}/menu/{menu}', [Kelola\MenuController::class, 'destroy'])->name('menu.destroy');
+});
+
+// --- 6. ADMINISTRATOR ---
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
-    Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
 
-    // Kategori & Menu (feature/menu-rating)
-    Route::resource('kategori', AdminKategoriController::class)->except(['show']);
-    Route::resource('menu', AdminMenuController::class)->except(['show']);
+    Route::get('/pengajuan', [Admin\PengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{pengajuan}', [Admin\PengajuanController::class, 'show'])->name('pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}/setujui', [Admin\PengajuanController::class, 'setujui'])->name('pengajuan.setujui');
+    Route::post('/pengajuan/{pengajuan}/tolak', [Admin\PengajuanController::class, 'tolak'])->name('pengajuan.tolak');
 
-    // Verifikasi Pengajuan & Manajemen Pengguna (feature/jam-pengajuan)
-    Route::get('/pengajuan', [AdminPengajuanController::class, 'index'])->name('pengajuan.index');
-    Route::get('/pengajuan/{pengajuan}', [AdminPengajuanController::class, 'show'])->name('pengajuan.show');
-    Route::post('/pengajuan/{pengajuan}/setujui', [AdminPengajuanController::class, 'setujui'])->name('pengajuan.setujui');
-    Route::post('/pengajuan/{pengajuan}/tolak', [AdminPengajuanController::class, 'tolak'])->name('pengajuan.tolak');
-    Route::resource('pengguna', AdminPenggunaController::class)->except(['show'])->parameters(['pengguna' => 'pengguna']);
+    Route::get('/tempat', [Admin\TempatController::class, 'index'])->name('tempat.index');
+    Route::post('/tempat/{tempat}/terbitkan', [Admin\TempatController::class, 'terbitkan'])->name('tempat.terbitkan');
+    Route::post('/tempat/{tempat}/sembunyikan', [Admin\TempatController::class, 'sembunyikan'])->name('tempat.sembunyikan');
+    Route::delete('/tempat/{tempat}', [Admin\TempatController::class, 'destroy'])->name('tempat.destroy');
+
+    Route::get('/kategori', [Admin\KategoriController::class, 'index'])->name('kategori.index');
+    Route::post('/kategori', [Admin\KategoriController::class, 'store'])->name('kategori.store');
+    Route::put('/kategori/{kategori}', [Admin\KategoriController::class, 'update'])->name('kategori.update');
+    Route::delete('/kategori/{kategori}', [Admin\KategoriController::class, 'destroy'])->name('kategori.destroy');
+
+    Route::get('/menu', [Admin\MenuController::class, 'index'])->name('menu.index');
+    Route::get('/menu/baru', [Admin\MenuController::class, 'baru'])->name('menu.baru');
+    Route::patch('/menu/{menu}/stok', [Admin\MenuController::class, 'stok'])->name('menu.stok');
+
+    Route::get('/pengguna', [Admin\PenggunaController::class, 'index'])->name('pengguna.index');
+    Route::get('/pengguna/baru', [Admin\PenggunaController::class, 'create'])->name('pengguna.create');
+    Route::post('/pengguna', [Admin\PenggunaController::class, 'store'])->name('pengguna.store');
+    Route::get('/pengguna/{user}', [Admin\PenggunaController::class, 'edit'])->name('pengguna.edit');
+    Route::put('/pengguna/{user}', [Admin\PenggunaController::class, 'update'])->name('pengguna.update');
+    Route::delete('/pengguna/{user}', [Admin\PenggunaController::class, 'destroy'])->name('pengguna.destroy');
+    Route::put('/pengguna/{user}/password', [Admin\PenggunaController::class, 'resetPassword'])->name('pengguna.password');
+
+    Route::get('/rating', [Admin\RatingController::class, 'index'])->name('rating.index');
+    Route::delete('/rating/{rating}', [Admin\RatingController::class, 'destroy'])->name('rating.destroy');
 });
