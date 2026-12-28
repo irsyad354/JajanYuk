@@ -1,46 +1,71 @@
-@extends('layouts.app')
+@extends('layouts.panel')
 
-@section('title', ($pengguna->exists ? 'Ubah Akun' : 'Tambah Pemilik Toko') . ' – JajanYuk')
+@php $baru = ! $user->exists; @endphp
+
+@section('title', $baru ? 'Tambah akun' : 'Ubah akun')
+@section('breadcrumb')
+    <a href="{{ route('admin.pengguna.index', $user->isCustomer() ? ['peran' => 'customer'] : []) }}" class="tautan">Pengguna</a>
+@endsection
+@section('heading', $baru ? 'Tambah akun' : $user->name)
 
 @section('content')
-@php
-    $field = 'w-full px-4 py-3 rounded-2xl bg-bglight border border-accent text-sm focus:outline-none focus:ring-2 focus:ring-secondary';
-    $label = 'block text-xs font-bold uppercase tracking-wider text-secondary mb-1';
-@endphp
-<div class="max-w-lg mx-auto px-4 py-10">
-    <a href="{{ route('admin.pengguna.index') }}" class="text-xs font-semibold text-primary hover:text-primary-dark">
-        <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke daftar
-    </a>
+    <form method="POST" action="{{ $baru ? route('admin.pengguna.store') : route('admin.pengguna.update', $user) }}" class="card max-w-2xl space-y-5 p-5 sm:p-6" novalidate>
+        @csrf
+        @unless ($baru) @method('PUT') @endunless
 
-    <div class="bg-white rounded-3xl border border-accent p-8 shadow-sm mt-4">
-        <h1 class="text-2xl font-black text-secondary mb-6">{{ $pengguna->exists ? 'Ubah Akun' : 'Tambah Pemilik Toko' }}</h1>
+        @if ($baru)
+            <fieldset>
+                <legend class="label">Jenis akun</legend>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (['pemilik_toko' => 'Pemilik toko', 'customer' => 'Customer'] as $nilai => $teks)
+                        <label class="relative">
+                            <input type="radio" name="role" value="{{ $nilai }}" class="peer absolute inset-0 opacity-0" @checked(old('role', $user->role) === $nilai)>
+                            <span class="chip"><i class="fa-solid fa-check centang" aria-hidden="true"></i>{{ $teks }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <x-field-error name="role" />
+            </fieldset>
+        @endif
 
-        <form action="{{ $pengguna->exists ? route('admin.pengguna.update', $pengguna) : route('admin.pengguna.store') }}" method="POST" class="space-y-4">
-            @csrf
-            @if($pengguna->exists) @method('PUT') @endif
+        <div>
+            <label for="name" class="label">Nama</label>
+            <input id="name" name="name" value="{{ old('name', $user->name) }}" required maxlength="255" autocomplete="off" @class(['input', 'input-error' => $errors->has('name')])>
+            <x-field-error name="name" />
+        </div>
+        <div>
+            <label for="email" class="label">Email</label>
+            <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required autocomplete="off" @class(['input', 'input-error' => $errors->has('email')])>
+            <x-field-error name="email" />
+        </div>
+        <div>
+            <label for="no_telp" class="label">Nomor WhatsApp <span class="font-normal text-muted">(boleh kosong)</span></label>
+            <input id="no_telp" name="no_telp" type="tel" value="{{ old('no_telp', $user->no_telp) }}" maxlength="20" autocomplete="off" @class(['input', 'input-error' => $errors->has('no_telp')])>
+            <x-field-error name="no_telp" />
+        </div>
+        <div>
+            <label for="password" class="label">{{ $baru ? 'Kata sandi' : 'Kata sandi baru' }}</label>
+            <input id="password" name="password" type="text" autocomplete="off" spellcheck="false" @class(['input', 'input-error' => $errors->has('password')])>
+            <x-field-error name="password" />
+            <p class="hint">Minimal 8 karakter. {{ $baru ? 'Terlihat di layar supaya bisa disampaikan ke pemilik akun.' : 'Kosongkan jika tidak ingin menggantinya.' }}</p>
+        </div>
 
-            <div>
-                <label for="name" class="{{ $label }}">Nama</label>
-                <input type="text" id="name" name="name" value="{{ old('name', $pengguna->name) }}" required class="{{ $field }}">
-            </div>
-            <div>
-                <label for="email" class="{{ $label }}">Email</label>
-                <input type="email" id="email" name="email" value="{{ old('email', $pengguna->email) }}" required class="{{ $field }}">
-            </div>
-            <div>
-                <label for="no_telp" class="{{ $label }}">Nomor WhatsApp</label>
-                <input type="text" id="no_telp" name="no_telp" value="{{ old('no_telp', $pengguna->no_telp) }}" class="{{ $field }}">
-            </div>
-            <div>
-                <label for="password" class="{{ $label }}">{{ $pengguna->exists ? 'Password baru (boleh dikosongkan)' : 'Password' }}</label>
-                <input type="password" id="password" name="password" @if(! $pengguna->exists) required @endif autocomplete="new-password" class="{{ $field }}">
-                <p class="text-xs text-gray-500 mt-1">Minimal 8 karakter.</p>
-            </div>
+        <div class="flex flex-wrap gap-2 border-t border-line pt-5">
+            <button class="btn btn-primary">{{ $baru ? 'Buat akun' : 'Simpan perubahan' }}</button>
+            <a href="{{ route('admin.pengguna.index', $user->isCustomer() ? ['peran' => 'customer'] : []) }}" class="btn btn-outline">Batal</a>
+        </div>
+    </form>
 
-            <button type="submit" class="w-full px-6 py-3 rounded-full bg-primary hover:bg-primary-dark text-white text-sm font-bold shadow-sm transition">
-                {{ $pengguna->exists ? 'Simpan Perubahan' : 'Buat Akun' }}
-            </button>
-        </form>
-    </div>
-</div>
+    @if (! $baru && $user->isPemilikToko())
+        <section class="card mt-6 max-w-2xl p-5 sm:p-6">
+            <h2 class="text-xl font-bold">Tempat yang dikelola</h2>
+            <ul class="mt-3 divide-y divide-line">
+                @forelse ($user->tempatMakan as $t)
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-3"><a href="{{ route('kelola.tempat.edit', $t) }}" class="tautan">{{ $t->nama }}</a> <x-badge-status :status="$t->status" /></li>
+                @empty
+                    <li class="py-2 text-sm text-muted">Belum ada. Tetapkan pemilik lewat halaman kelola tempat.</li>
+                @endforelse
+            </ul>
+        </section>
+    @endif
 @endsection

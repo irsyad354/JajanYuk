@@ -7,190 +7,151 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
-    /**
-     * Menampilkan halaman pilihan peran akun sebelum login.
-     */
+    /** Konfigurasi tampilan per peran. */
+    private const PERAN = [
+        'customer' => [
+            'judul' => 'Masuk sebagai Customer',
+            'sub' => 'Masuk untuk memberi rating menu favoritmu.',
+            'icon' => 'fa-user-graduate',
+            'role' => 'customer',
+            'register' => true,
+        ],
+        'pemilik' => [
+            'judul' => 'Masuk sebagai Pemilik Toko',
+            'sub' => 'Kelola tempat makan, menu, dan harga Anda.',
+            'icon' => 'fa-store',
+            'role' => 'pemilik_toko',
+            'register' => true,
+        ],
+        'admin' => [
+            'judul' => 'Masuk sebagai Admin',
+            'sub' => 'Khusus tim pengelola JajanYuk.',
+            'icon' => 'fa-user-shield',
+            'role' => 'admin',
+            'register' => false,
+        ],
+    ];
+
     public function selectRole(): View
     {
-        return view('auth.select-role');
+        return view('auth.pilih-peran');
     }
 
-    /**
-     * Menampilkan form login khusus Customer.
-     */
-    public function showCustomerLogin(): View
+    public function showCustomerLogin(Request $request): View
     {
-        return view('auth.customer-login');
+        return $this->formLogin($request, 'customer');
     }
 
-    /**
-     * Memproses login Customer.
-     */
+    public function showPemilikLogin(Request $request): View
+    {
+        return $this->formLogin($request, 'pemilik');
+    }
+
+    public function showAdminLogin(Request $request): View
+    {
+        return $this->formLogin($request, 'admin');
+    }
+
     public function loginCustomer(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'role' => 'customer'], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('customer.dashboard'))
-                ->with('success', 'Selamat datang kembali di JajanYuk!');
-        }
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi tidak cocok untuk akun Customer.',
-        ])->onlyInput('email');
+        return $this->prosesLogin($request, 'customer');
     }
 
-    /**
-     * Menampilkan form registrasi akun Customer baru.
-     */
-    public function showCustomerRegister(): View
-    {
-        return view('auth.customer-register');
-    }
-
-    /**
-     * Memproses pendaftaran Customer baru.
-     */
-    public function registerCustomer(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'no_telp' => ['nullable', 'string', 'max:20'],
-            'password' => ['required', 'confirmed', Password::defaults()],
-        ]);
-
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'no_telp' => $validated['no_telp'] ?? null,
-            'password' => Hash::make($validated['password']),
-            'role' => 'customer',
-        ]);
-
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect()->route('customer.dashboard')
-            ->with('success', 'Akun Customer berhasil didaftarkan! Sekarang kamu bisa memberikan rating menu.');
-    }
-
-    /**
-     * Menampilkan form login khusus Pemilik Toko.
-     */
-    public function showPemilikLogin(): View
-    {
-        return view('auth.pemilik-login');
-    }
-
-    /**
-     * Memproses login Pemilik Toko.
-     */
     public function loginPemilik(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'role' => 'pemilik_toko'], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('pemilik.dashboard'))
-                ->with('success', 'Selamat datang di Panel Pemilik Toko JajanYuk!');
-        }
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi tidak cocok untuk akun Pemilik Toko.',
-        ])->onlyInput('email');
+        return $this->prosesLogin($request, 'pemilik');
     }
 
-    /**
-     * Menampilkan form registrasi akun Pemilik Toko baru.
-     */
-    public function showPemilikRegister(): View
-    {
-        return view('auth.pemilik-register');
-    }
-
-    /**
-     * Memproses pendaftaran Pemilik Toko baru.
-     */
-    public function registerPemilik(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'no_telp' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'confirmed', Password::defaults()],
-        ]);
-
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'no_telp' => $validated['no_telp'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'pemilik_toko',
-        ]);
-
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect()->route('pemilik.dashboard')
-            ->with('success', 'Akun Pemilik Toko berhasil dibuat! Silakan mulai kelola data tempat makan Anda.');
-    }
-
-    /**
-     * Menampilkan form login khusus Admin.
-     */
-    public function showAdminLogin(): View
-    {
-        return view('auth.admin-login');
-    }
-
-    /**
-     * Memproses login Admin.
-     */
     public function loginAdmin(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-
-        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'role' => 'admin'], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            return redirect()->intended(route('admin.dashboard'))
-                ->with('success', 'Selamat datang di Panel Administrator JajanYuk!');
-        }
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi tidak cocok untuk akun Administrator.',
-        ])->onlyInput('email');
+        return $this->prosesLogin($request, 'admin');
     }
 
-    /**
-     * Mengeluarkan pengguna dari sesi (Logout).
-     */
+    public function showCustomerRegister(): View
+    {
+        return view('auth.register', ['peran' => 'customer', 'cfg' => self::PERAN['customer']]);
+    }
+
+    public function showPemilikRegister(): View
+    {
+        return view('auth.register', ['peran' => 'pemilik', 'cfg' => self::PERAN['pemilik']]);
+    }
+
+    public function registerCustomer(Request $request): RedirectResponse
+    {
+        return $this->prosesRegister($request, 'customer');
+    }
+
+    public function registerPemilik(Request $request): RedirectResponse
+    {
+        return $this->prosesRegister($request, 'pemilik');
+    }
+
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
-
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home')
-            ->with('info', 'Anda telah berhasil keluar (logout).');
+        return redirect()->route('home')->with('info', 'Anda sudah keluar.');
+    }
+
+    private function formLogin(Request $request, string $peran): View
+    {
+        // ?kembali=/tempat/slug: kembalikan pengguna ke halaman asal setelah login.
+        $kembali = (string) $request->query('kembali', '');
+        if (str_starts_with($kembali, '/') && ! str_starts_with($kembali, '//')) {
+            $request->session()->put('url.intended', url($kembali));
+        }
+
+        return view('auth.login', ['peran' => $peran, 'cfg' => self::PERAN[$peran]]);
+    }
+
+    private function prosesLogin(Request $request, string $peran): RedirectResponse
+    {
+        $cfg = self::PERAN[$peran];
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ], [], ['password' => 'kata sandi']);
+
+        if (Auth::attempt([...$data, 'role' => $cfg['role']], $request->boolean('remember'))) {
+            $request->session()->regenerate();
+
+            return redirect()->intended(Auth::user()->dashboardRoute())
+                ->with('success', 'Selamat datang, '.Auth::user()->name.'!');
+        }
+
+        // Pesan umum, tidak menyebut bagian yang salah.
+        return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
+    }
+
+    private function prosesRegister(Request $request, string $peran): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'no_telp' => ['nullable', 'string', 'max:20'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ], [
+            'email.unique' => 'Email ini sudah dipakai. Silakan masuk atau gunakan email lain.',
+        ], [
+            'name' => 'nama', 'no_telp' => 'nomor telepon', 'password' => 'kata sandi',
+        ]);
+
+        $user = User::create([...$data, 'role' => self::PERAN[$peran]['role']]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $pesan = $peran === 'pemilik'
+            ? 'Akun berhasil dibuat. Yuk tambahkan tempat makan pertama Anda!'
+            : 'Akun berhasil dibuat. Sekarang kamu bisa memberi rating menu.';
+
+        return redirect()->intended($user->dashboardRoute())->with('success', $pesan);
     }
 }

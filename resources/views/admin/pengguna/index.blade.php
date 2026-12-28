@@ -1,68 +1,72 @@
-@extends('layouts.app')
+@extends('layouts.panel')
 
-@section('title', 'Kelola Pengguna – JajanYuk')
+@section('title', 'Pengguna')
+@section('heading', 'Pengguna')
+@section('subheading', 'Daftar pemilik toko beserta tempat yang mereka kelola, dan akun customer.')
+
+@section('actions')
+    <a href="{{ route('admin.pengguna.create', $peran === 'customer' ? ['peran' => 'customer'] : []) }}" class="btn btn-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah akun</a>
+@endsection
 
 @section('content')
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <a href="{{ route('admin.dashboard') }}" class="text-xs font-semibold text-primary hover:text-primary-dark">
-        <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Dashboard
-    </a>
-
-    <div class="flex flex-wrap items-center justify-between gap-3 mt-4 mb-6">
-        <h1 class="text-2xl sm:text-3xl font-black text-secondary">Kelola Pengguna</h1>
-        <a href="{{ route('admin.pengguna.create') }}" class="px-5 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-bold shadow-sm transition">
-            <i class="fa-solid fa-plus mr-1"></i> Tambah Pemilik Toko
-        </a>
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex gap-1 rounded-xl bg-cream-deep p-1 text-sm">
+            <a href="{{ route('admin.pengguna.index') }}" @class(['flex min-h-11 flex-1 items-center justify-center rounded-lg px-4 whitespace-nowrap', 'bg-accent font-bold' => $peran === 'pemilik_toko', 'text-muted' => $peran !== 'pemilik_toko'])>Pemilik toko</a>
+            <a href="{{ route('admin.pengguna.index', ['peran' => 'customer']) }}" @class(['flex min-h-11 flex-1 items-center justify-center rounded-lg px-4 whitespace-nowrap', 'bg-accent font-bold' => $peran === 'customer', 'text-muted' => $peran !== 'customer'])>Customer</a>
+        </div>
+        <form method="GET" class="relative sm:w-64">
+            @if ($peran === 'customer')<input type="hidden" name="peran" value="customer">@endif
+            <i class="fa-solid fa-magnifying-glass absolute top-1/2 left-3 -translate-y-1/2 text-xs text-muted" aria-hidden="true"></i>
+            <input name="q" value="{{ $q }}" type="search" aria-label="Cari nama atau email" placeholder="Cari nama atau email" class="input py-2 pl-8">
+        </form>
     </div>
 
-    <nav class="flex flex-wrap gap-2 mb-6" aria-label="Filter peran">
-        <a href="{{ route('admin.pengguna.index') }}" @if(! $peran) aria-current="page" @endif
-           class="px-4 py-2 rounded-full text-xs font-bold border transition {{ ! $peran ? 'bg-primary border-primary text-white' : 'bg-white border-accent text-secondary hover:bg-accent' }}">Semua</a>
-        @foreach($namaPeran as $kode => $nama)
-            <a href="{{ route('admin.pengguna.index', ['peran' => $kode]) }}" @if($peran === $kode) aria-current="page" @endif
-               class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $peran === $kode ? 'bg-primary border-primary text-white' : 'bg-white border-accent text-secondary hover:bg-accent' }}">{{ $nama }}</a>
-        @endforeach
-    </nav>
-
-    <div class="bg-white rounded-3xl border border-accent shadow-sm overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead class="bg-bglight text-xs uppercase tracking-wider text-secondary">
-                <tr>
-                    <th scope="col" class="text-left px-5 py-3">Nama</th>
-                    <th scope="col" class="text-left px-5 py-3">Email</th>
-                    <th scope="col" class="text-left px-5 py-3">Peran</th>
-                    <th scope="col" class="text-left px-5 py-3">Tempat</th>
-                    <th scope="col" class="px-5 py-3"><span class="sr-only">Aksi</span></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-accent/60">
-                @forelse($pengguna as $u)
+    @if ($penggunaList->isEmpty())
+        <x-empty-state icon="fa-users" judul="Belum ada pengguna">Belum ada akun dengan peran ini.</x-empty-state>
+    @else
+        <div class="card table-wrap">
+            <table class="tabel">
+                <thead>
                     <tr>
-                        <td class="px-5 py-3 font-semibold text-secondary">{{ $u->name }}</td>
-                        <td class="px-5 py-3 text-gray-700">{{ $u->email }}</td>
-                        <td class="px-5 py-3 text-gray-700">{{ $namaPeran[$u->role] ?? $u->role }}</td>
-                        <td class="px-5 py-3 text-gray-700">{{ $u->role === 'pemilik_toko' ? $u->tempat_makan_count : '-' }}</td>
-                        <td class="px-5 py-3 text-right whitespace-nowrap">
-                            @if(! $u->isAdmin())
-                                <a href="{{ route('admin.pengguna.edit', $u) }}" class="px-3 py-1.5 rounded-full bg-accent hover:bg-amber-200 text-secondary text-xs font-bold transition">Ubah<span class="sr-only"> {{ $u->name }}</span></a>
-                                @if($u->id !== Auth::id())
-                                    <form action="{{ route('admin.pengguna.destroy', $u) }}" method="POST" class="inline"
-                                          onsubmit="return confirm('Hapus akun {{ e($u->name) }}? Tempat makan milik akun ini ikut terhapus.');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="ml-1 px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition">Hapus<span class="sr-only"> {{ $u->name }}</span></button>
-                                    </form>
-                                @endif
-                            @endif
-                        </td>
+                        <th>Nama</th><th>Terdaftar</th>
+                        <th>{{ $peran === 'pemilik_toko' ? 'Tempat dikelola' : 'Rating' }}</th>
+                        <th><span class="sr-only">Aksi</span></th>
                     </tr>
-                @empty
-                    <tr><td colspan="5" class="px-5 py-10 text-center text-gray-500">Belum ada pengguna.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-
-    <div class="mt-6">{{ $pengguna->links() }}</div>
-</div>
+                </thead>
+                <tbody>
+                    @foreach ($penggunaList as $u)
+                        <tr>
+                            <td>
+                                <p class="font-semibold">{{ $u->name }}</p>
+                                <p class="text-xs text-muted">{{ $u->email }}{{ $u->no_telp ? ', '.$u->no_telp : '' }}</p>
+                            </td>
+                            <td class="text-muted" data-label="Terdaftar">{{ $u->created_at->translatedFormat('j M Y') }}</td>
+                            <td data-label="{{ $peran === 'pemilik_toko' ? 'Tempat' : 'Rating' }}">
+                                @if ($peran === 'pemilik_toko')<div>@endif
+                                @if ($peran === 'pemilik_toko')
+                                    @forelse ($u->tempatMakan as $t)
+                                        <a href="{{ route('kelola.tempat.edit', $t) }}" class="mb-1 flex items-center gap-2 text-sm hover:text-primary">{{ $t->nama }} <x-badge-status :status="$t->status" /></a>
+                                    @empty
+                                        <span class="text-muted">Belum ada</span>
+                                    @endforelse
+                                    </div>
+                                @else
+                                    <span class="tabular-nums">{{ $u->ratings_count }}</span>
+                                @endif
+                            </td>
+                            <td class="text-right whitespace-nowrap">
+                                <a href="{{ route('admin.pengguna.edit', $u) }}" class="btn btn-outline btn-sm">Ubah<span class="sr-only"> {{ $u->name }}</span></a>
+                                <form method="POST" action="{{ route('admin.pengguna.destroy', $u) }}" class="inline"
+                                    data-confirm="Hapus akun {{ $u->name }}? {{ $u->isPemilikToko() ? 'Tempat miliknya tidak ikut terhapus, tetapi menjadi tanpa pemilik.' : 'Semua rating darinya ikut terhapus.' }}" data-confirm-label="Hapus akun">
+                                    @csrf @method('DELETE')
+                                    <button class="btn btn-ghost btn-sm text-danger">Hapus<span class="sr-only"> {{ $u->name }}</span></button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-6">{{ $penggunaList->links() }}</div>
+    @endif
 @endsection

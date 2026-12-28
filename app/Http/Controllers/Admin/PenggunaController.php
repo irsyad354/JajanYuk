@@ -7,100 +7,115 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
+/**
+ * Kelola akun pemilik toko dan customer (FR-11.5), termasuk ganti sandi manual (OQ-10).
+ * Akun admin sengaja tidak bisa diubah dari sini.
+ */
 class PenggunaController extends Controller
 {
-    private const PERAN = [
-        'pemilik_toko' => 'Pemilik toko',
-        'customer' => 'Customer',
-        'admin' => 'Admin',
-    ];
-
     public function index(Request $request): View
     {
-        $peran = $request->query('peran');
-        if (! array_key_exists($peran, self::PERAN)) {
-            $peran = null;
+        $peran = $request->query('peran') === 'customer' ? 'customer' : 'pemilik_toko';
+        $q = trim((string) $request->query('q', ''));
+
+        $query = User::where('role', $peran)->latest();
+        if ($q !== '') {
+            $query->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"));
         }
 
-        $pengguna = User::query()
-            ->when($peran, fn ($q) => $q->where('role', $peran))
-            ->withCount('tempatMakan')
-            ->orderBy('role')
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString();
+        $peran === 'pemilik_toko'
+            ? $query->with('tempatMakan:id,user_id,nama,status')
+            : $query->withCount('ratings');
 
-        return view('admin.pengguna.index', ['pengguna' => $pengguna, 'peran' => $peran, 'namaPeran' => self::PERAN]);
+        return view('admin.pengguna.index', [
+            'penggunaList' => $query->paginate(20)->withQueryString(),
+            'peran' => $peran,
+            'q' => $q,
+        ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.pengguna.form', ['pengguna' => new User()]);
+        $peran = $request->query('peran') === 'customer' ? 'customer' : 'pemilik_toko';
+
+        return view('admin.pengguna.form', ['user' => new User(['role' => $peran])]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'no_telp' => ['nullable', 'string', 'max:20'],
-            'password' => ['required', 'string', 'min:8'],
-        ], $this->pesan());
+        $user = User::create($this->validasi($request));
 
-        User::create($data + ['role' => 'pemilik_toko']);
-
-        return redirect()->route('admin.pengguna.index')->with('success', 'Akun pemilik toko berhasil dibuat.');
+        return redirect()->route('admin.pengguna.index', $this->tab($user))
+            ->with('success', "Akun {$user->name} dibuat. Sampaikan email dan kata sandinya secara langsung.");
     }
 
-    public function edit(User $pengguna): View
+    public function edit(User $user): View
     {
-        abort_if($pengguna->isAdmin(), 403, 'Akun admin tidak dikelola dari halaman ini.');
+        abort_if($user->isAdmin(), 403);
 
-        return view('admin.pengguna.form', compact('pengguna'));
+        return view('admin.pengguna.form', ['user' => $user->load('tempatMakan:id,user_id,nama,status')]);
     }
 
-    public function update(Request $request, User $pengguna): RedirectResponse
+    public function update(Request $request, User $user): RedirectResponse
     {
-        abort_if($pengguna->isAdmin(), 403, 'Akun admin tidak dikelola dari halaman ini.');
+        abort_if($user->isAdmin(), 403);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($pengguna->id)],
-            'no_telp' => ['nullable', 'string', 'max:20'],
-            'password' => ['nullable', 'string', 'min:8'],
-        ], $this->pesan());
-
+        $data = $this->validasi($request, $user);
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
+        $user->update($data);
 
-        $pengguna->update($data);
-
-        return redirect()->route('admin.pengguna.index')->with('success', 'Data akun berhasil diperbarui.');
+        return redirect()->route('admin.pengguna.index', $this->tab($user))->with('success', "Akun {$user->name} diperbarui.");
     }
 
-    public function destroy(User $pengguna): RedirectResponse
+    /** Tempat milik akun yang dihapus tetap ada dan menjadi "tanpa pemilik". Rating customer ikut terhapus. */
+    public function destroy(User $user): RedirectResponse
     {
-        abort_if($pengguna->isAdmin() || $pengguna->id === Auth::id(), 403, 'Akun ini tidak bisa dihapus.');
+        abort_if($user->isAdmin(), 403);
 
-        $nama = $pengguna->name;
-        $pengguna->delete();
+        $tab = $this->tab($user);
+        $user->delete();
 
-        return redirect()->route('admin.pengguna.index')->with('success', "Akun $nama dihapus.");
+        return redirect()->route('admin.pengguna.index', $tab)->with('success', "Akun {$user->name} dihapus.");
     }
 
-    private function pesan(): array
+    private function validasi(Request $request, ?User $user = null): array
     {
-        return [
-            'name.required' => 'Nama wajib diisi.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email ini sudah terdaftar.',
-            'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal 8 karakter.',
-        ];
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
+            'no_telp' => ['nullable', 'string', 'max:20'],
+            'password' => [$user ? 'nullable' : 'required', Password::min(8)],
+            // Peran hanya dipilih saat membuat akun, supaya pemilik tidak kehilangan tempatnya.
+            ...($user ? [] : ['role' => ['required', Rule::in(['pemilik_toko', 'customer'])]]),
+        ], [
+            'email.unique' => 'Email ini sudah dipakai akun lain.',
+        ], [
+            'name' => 'nama', 'no_telp' => 'nomor WhatsApp', 'password' => 'kata sandi', 'role' => 'jenis akun',
+        ]);
+    }
+
+    private function tab(User $user): array
+    {
+        return $user->isCustomer() ? ['peran' => 'customer'] : [];
+    }
+
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->isAdmin(), 403);
+
+        $data = $request->validate(
+            ['password_baru' => ['required', Password::min(8)]],
+            [],
+            ['password_baru' => 'kata sandi baru'],
+        );
+
+        $user->update(['password' => $data['password_baru']]);
+
+        return back()->with('success', 'Kata sandi '.$user->name.' sudah diganti. Sampaikan kata sandi baru secara langsung.');
     }
 }

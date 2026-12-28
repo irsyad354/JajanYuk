@@ -1,218 +1,157 @@
 # JajanYuk – Website Rekomendasi Tempat Makan di Sekitar UMS
 
-> **Tagline:** *"Temukan Makanan Favoritmu, Yuk!"*
+> *"Temukan Makanan Favoritmu, Yuk!"*
 
-**JajanYuk** adalah platform website rekomendasi tempat makan berbasis web yang berfokus pada radius sekitar **3 km dari Universitas Muhammadiyah Surakarta (UMS)**, mencakup wilayah Pabelan, Kartasura, Gonilan, Mendungan, dan sekitarnya. Aplikasi ini dirancang khusus untuk memudahkan mahasiswa UMS dan masyarakat sekitar menemukan kuliner nikmat, murah, terverifikasi, serta melihat rating jujur untuk setiap menu makanan.
+Platform web untuk menemukan tempat makan dalam radius ±3 km dari Universitas Muhammadiyah Surakarta (Pabelan, Gonilan, Kartasura, Mendungan): menu, harga, foto, jam buka, dan tautan Google Maps dalam satu tempat.
 
----
+## Teknologi
 
-## 📌 Daftar Isi
-1. [Tujuan Aplikasi](#tujuan-aplikasi)
-2. [Teknologi yang Digunakan](#teknologi-yang-digunakan)
-3. [Peran Pengguna (User Roles)](#peran-pengguna-user-roles)
-4. [Persyaratan Sistem](#persyaratan-sistem)
-5. [Panduan Instalasi & Menjalankan Project](#panduan-instalasi--menjalankan-project)
-6. [Konfigurasi Database & Migration](#konfigurasi-database--migration)
-7. [Akun Demo Default](#akun-demo-default)
-8. [Struktur Branch GitHub & Pembagian Tugas](#struktur-branch-github--pembagian-tugas)
-9. [Dokumentasi Tambahan](#dokumentasi-tambahan)
+- **Laravel 13** (PHP 8.4 atau lebih baru, diuji dengan PHP 8.5)
+- **Blade** + **Tailwind CSS v4** (lewat `laravel-vite-plugin`), font Baloo 2 (judul) dan Plus Jakarta Sans (isi) (dipasang sendiri di `resources/fonts`), ikon Font Awesome 6
+- **MySQL 8** untuk lokal (Laragon/XAMPP), **SQLite** untuk preview Figma Make dan tes
+- PHPUnit untuk feature/unit test
 
----
+Tampilan: peta di belakang, daftar di depannya. Dasar putih dan merah `#C8201F`, kuning `#FFC629` untuk pilihan aktif, dan tiap warung punya satu dari lima warna yang sama di kartu, pin, serta halaman detailnya. Alasan tiap pilihan ada di `docs/DESIGN.md`.
 
-## 🎯 Tujuan Aplikasi
-1. Membantu mahasiswa UMS menemukan tempat makan terdekat tanpa bingung mencari informasi dari mulut ke mulut.
-2. Memberikan transparansi daftar menu, variasi harga, jam buka/tutup, dan tautan rute Google Maps tanpa peta interaktif yang berat.
-3. Memberikan sistem rating transparan per-menu makanan (bukan hanya rating keseluruhan tempat makan), di mana 1 customer memiliki 1 rating aktif per menu.
-4. Memberdayakan pemilik warung makan/UMKM di sekitar kampus UMS untuk mempublikasikan tempat makan dan mengelola menu mereka secara mandiri.
+## Fitur
 
----
+**Pengunjung (tanpa login)**
+- Daftar tempat Terbit (12 per halaman) dengan foto utama, rentang harga, kategori, status Buka/Tutup (WIB), dan rating.
+- Pencarian nama tempat atau menu, filter kategori (lebih dari satu) dan harga min/maks per menu, urutan (terbaru, termurah, A–Z). Semua filter tersimpan di URL.
+- **Halaman awal** (`/`): pilihan makanan yang berputar, pencarian, dan warung yang sedang buka.
+- **Peta** (`/peta`, Leaflet + OpenStreetMap, tanpa API key): pencarian, kategori, dan "Uangmu berapa?" langsung menyaring daftar dan pin tanpa memuat ulang halaman. Di laptop daftar ada di samping peta, di HP daftar naik menutupi peta.
+- Tanpa JavaScript, filter tetap bekerja lewat tombol biasa.
+- Detail tempat: galeri, peta mini dengan pin, tombol **Rute dari lokasi saya**, **Buka di Google Maps**, dan **Buka di Peta JajanYuk**, deskripsi, alamat, jam per hari, menu per kategori ("Rp 12.000"), tanggal menu diperbarui, dan WhatsApp.
 
-## 🛠️ Teknologi yang Digunakan
-- **Framework Backend:** Laravel 13 (PHP 8.5)
-- **Bahasa Pemrograman:** PHP & JavaScript
-- **Database:** MySQL 8.0
-- **Template Engine:** Laravel Blade
-- **Styling UI:** Tailwind CSS (dengan identitas visual warna JajanYuk)
-- **Font & Icon:** Font Poppins & Font Awesome 6
-- **Version Control:** Git & GitHub
+**Customer**: daftar/masuk, beri atau ubah rating 1–5 per menu (satu rating aktif per menu), riwayat rating.
 
-### Identitas Visual Warna:
-- **Primary:** `#D97736` (Warm Orange)
-- **Secondary:** `#8B4513` (Saddle Brown)
-- **Accent:** `#F5E6D3` (Cream Accent)
-- **Background:** `#FFF9F2` (Warm Cream White)
-- **Text:** `#333333` (Charcoal Ink)
-- **White:** `#FFFFFF`
+**Pemilik toko**
+- Daftar/masuk, kelola banyak tempat.
+- Form data tempat + jam buka 7 hari (boleh disimpan sebagai draf), validasi tautan Google Maps, dan **titik lokasi** (klik peta, geser pin, atau tempel koordinat dari Google Maps).
+- Unggah foto tempat (maks 5) dan makanan (maks 10): JPG/PNG ≤ 2 MB, dengan pratinjau, progres, dan galat per file.
+- Kelola menu dan harga. Setelah terbit, perubahan langsung tayang. Menu terakhir tempat yang terbit tidak bisa dihapus.
+- Checklist kelengkapan, kirim untuk diperiksa, tarik pengajuan, kirim ulang setelah ditolak, dan riwayat pengajuan.
 
----
+**Admin**
+- Ringkasan: antrean, status tempat, data yang perlu dilengkapi, menu per kategori, dan kejadian terbaru.
+- Kelola semua menu (cari, saring, tandai habis, tambah, ubah, hapus) dan akun pemilik atau customer (tambah, ubah, hapus). Akun admin tidak bisa diubah dari situs.
+- Antrean pengajuan (terlama dulu), pratinjau persis tampilan publik, setujui atau tolak dengan alasan (minimal 10 karakter). Keputusan dikunci sehingga admin kedua melihat "sudah diproses".
+- Kelola semua tempat: input data awal tanpa pemilik, tetapkan pemilik, terbitkan langsung, sembunyikan atau terbitkan kembali, dan hapus (dengan konfirmasi).
+- Kelola kategori (kategori yang masih dipakai tidak bisa dihapus), moderasi rating.
 
-## 👥 Peran Pengguna (User Roles)
+**Keamanan**: password di-hash, pembatasan login 5× per 15 menit, pesan galat umum, sesi 7 hari, Policy kepemilikan data, halaman 403/404/419/429/500 yang ramah. Isian form panjang disimpan di perangkat agar tidak hilang saat sesi habis.
 
-### 1. Customer (Mahasiswa & Umum)
-- Dapat menjelajahi beranda dan mencari tempat makan/menu tanpa perlu login.
-- Dapat melihat detail tempat makan, jam buka, foto, daftar menu, dan rating menu tanpa login.
-- Wajib melakukan login / registrasi akun Customer hanya saat ingin memberikan atau mengubah rating menu makanan.
-- 1 customer hanya memiliki 1 rating aktif per menu (dapat diperbarui).
+### Keputusan atas Open Questions PRD
 
-### 2. Pemilik Toko (Mitra Kuliner)
-- Dapat melakukan registrasi publik dan login khusus peran Pemilik Toko.
-- Mengelola data tempat makan miliknya (deskripsi, alamat, link Google Maps, galeri foto).
-- Mengelola jam operasional per hari (jam buka, jam tutup, status libur).
-- Mengelola daftar menu, kategori, harga, dan ketersediaan menu.
-- Mengajukan tempat makan ke admin untuk diverifikasi/diterbitkan (serta dapat mengajukan ulang jika ditolak).
-- Perubahan menu dan harga pada tempat makan yang sudah terbit langsung tampil tanpa memerlukan persetujuan admin kembali.
+| OQ | Keputusan |
+| --- | --- |
+| 2 | Filter harga per menu. Pencarian mencakup nama tempat dan menu. Urutan default: terbaru terbit. |
+| 3 | Kategori melekat pada menu. |
+| 5 | Admin menetapkan pemilik untuk tempat data awal. |
+| 6 | Satu pemilik boleh memiliki banyak tempat. |
+| 7 | Setelah terbit, semua perubahan pemilik langsung tayang. |
+| 8 | Saat Menunggu data dikunci. Pemilik bisa menarik pengajuan (kembali ke Draf). |
+| 9 | Syarat kirim: nama, alamat, tautan Maps valid, jam 7 hari, ≥1 foto tempat, ≥1 menu. |
+| 10 | Tanpa verifikasi email. Lupa kata sandi lewat tautan email, atau admin yang menggantinya. |
+| 11 | Satu rentang jam per hari. Jam tutup < jam buka berarti buka lewat tengah malam. |
+| 13 | Nomor WhatsApp opsional. |
+| 4 | Koordinat (latitude/longitude) diisi pemilik atau admin lewat pemilih titik di form. Radius 3 km hanya ditandai di peta, tidak memblokir penyimpanan. |
 
-### 3. Admin (Pengelola Sistem)
-- Tidak memiliki registrasi publik (hanya akun yang didaftarkan langsung ke database).
-- Dapat login khusus peran Administrator.
-- Memverifikasi (menyetujui / menolak) pengajuan tempat makan baru dari pemilik toko dengan catatan.
-- Mengelola seluruh data tempat makan, menu, kategori, jam buka, dan akun pemilik toko.
+## Menjalankan secara lokal (MySQL)
 
----
-
-## ⚙️ Persyaratan Sistem
-Sebelum menjalankan project, pastikan komputer Anda telah terinstal:
-- PHP >= 8.2 (Direkomendasikan PHP 8.3 / 8.5) dengan ekstensi `pdo_mysql`, `mbstring`, `openssl`, `curl`.
-- Composer >= 2.x
-- MySQL Server (misal via Laragon atau XAMPP)
-- Git
-
----
-
-## 🚀 Panduan Instalasi & Menjalankan Project
-
-### 1. Clone Repository
-```bash
-git clone https://github.com/<kelompok>/JajanYuk.git
-cd JajanYuk
-```
-
-### 2. Install Dependensi PHP
 ```bash
 composer install
-```
-
-### 3. Siapkan File Environment (.env)
-Salin `.env.example` menjadi `.env`:
-```bash
-cp .env.example .env
-```
-*(Di Windows PowerShell: `Copy-Item .env.example .env`)*
-
-Lalu buat Application Key:
-```bash
+pnpm install            # atau: npm install
+cp .env.example .env    # PowerShell: Copy-Item .env.example .env
 php artisan key:generate
 ```
 
----
+Buat database:
 
-## 🗄️ Konfigurasi Database & Migration
-
-### 1. Buat Database MySQL
-Buka MySQL client (HeidiSQL, phpMyAdmin, atau MySQL CLI) dan buat database baru bernama `jajanyuk`:
 ```sql
 CREATE DATABASE IF NOT EXISTS jajanyuk CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 2. Konfigurasi pada `.env`
-Pastikan pengaturan database pada file `.env` sudah sesuai:
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=jajanyuk
-DB_USERNAME=root
-DB_PASSWORD=
-```
-*(Sesuaikan password jika MySQL lokal Anda menggunakan password).*
+Sesuaikan `DB_*` di `.env`, lalu isi database dengan **salah satu** cara:
 
-### 3. Jalankan Migrasi & Seeder Awal
-Jalankan perintah berikut untuk membuat seluruh tabel dan mengisinya dengan data awal:
+- **Migrasi + seeder** (disarankan): `php artisan migrate:fresh --seed`
+- **Impor file SQL**: buka phpMyAdmin → database `jajanyuk` → *Import* → pilih `database/jajanyuk.sql`
+  (atau `mysql -u root jajanyuk < database/jajanyuk.sql`). Isinya sama dengan hasil migrasi + seeder,
+  termasuk tabel `migrations`, jadi `php artisan migrate` setelahnya tidak mengubah apa pun.
+  File ini menghapus (DROP) lalu membuat ulang tabel, sehingga aman dipakai untuk mengganti database lama dari versi awal proyek.
+
+Jika skema atau seeder berubah, perbarui `database/jajanyuk.sql` dengan menjalankan `php artisan migrate:fresh --seed`
+lalu ekspor ulang dari phpMyAdmin.
+
+Lanjutkan dengan:
+
 ```bash
-php artisan migrate:fresh --seed
-```
-
-Tabel yang dibuat:
-1. `users` (Menyimpan data pengguna dengan atribut role `customer`, `pemilik_toko`, `admin`)
-2. `kategori` (Kategori kuliner: Makanan Berat, Ayam & Bebek, Mie & Bakso, dll.)
-3. `tempat_makan` (Data tempat makan, alamat, link Google Maps, status publikasi)
-4. `jam_buka` (Jadwal operasional per hari)
-5. `foto_tempat` (Galeri foto tempat makan)
-6. `menu` (Daftar makanan & minuman, harga, foto, kategori)
-7. `pengajuan` (Riwayat pengajuan verifikasi tempat makan ke admin)
-8. `ratings` (Rating menu makanan dari customer, unique constraint `[user_id, menu_id]`)
-
-### 4. Jalankan Server Lokal
-```bash
+php artisan storage:link
+pnpm run build          # atau `pnpm run dev` saat mengembangkan
 php artisan serve
 ```
-Buka browser dan akses: `http://localhost:8000`
 
----
+Buka `http://localhost:8000`.
 
-## 🔑 Akun Demo Default (Hasil Seeder)
+## Data awal dan akun
 
-Untuk mempermudah pengujian alur peran, seeder telah menyediakan 3 akun awal:
+`php artisan migrate:fresh --seed` mengisi 15 tempat dari daftar kelompok dan outlet kedua ABB dengan 494 menu, semuanya terbit. 432 menu diketik dari foto papan menu, 6 menu Pak Ndut Kare dicatat langsung, 35 menu ABB 2 disalin dari ABB 1, 21 sisanya (Lightspace, Umayumcha) dari internet. Alamat dan jam buka dikumpulkan dari internet dan Google Maps pada 26 dan 27 Desember 2026, periksa lagi sebelum dipakai sungguhan.
 
-| Peran | Email | Password | Keterangan |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@jajanyuk.test` | `password` | Login via `/auth/admin/login` |
-| **Pemilik Toko** | `slamet@jajanyuk.test` | `password` | Login via `/auth/pemilik/login` |
-| **Customer** | `mahasiswa@jajanyuk.test` | `password` | Login via `/auth/customer/login` |
+Seeder mengambil titik peta dari tautan Google Maps tiap tempat, perlu internet. Titik yang masih kosong bisa diisi dengan:
 
----
-
-## 🌿 Struktur Branch GitHub & Pembagian Tugas
-
-Project ini menggunakan 1 repository bersama dengan 4 branch utama:
-
-```mermaid
-gitGraph
-   commit id: "Inisialisasi Fondasi (main)"
-   branch feature/tempat-makan
-   checkout feature/tempat-makan
-   commit id: "CRUD Tempat Makan"
-   checkout main
-   branch feature/menu-rating
-   checkout feature/menu-rating
-   commit id: "CRUD Menu & Rating"
-   checkout main
-   branch feature/jam-pengajuan
-   checkout feature/jam-pengajuan
-   commit id: "CRUD Jam & Pengajuan"
-   checkout main
-   merge feature/tempat-makan
-   merge feature/menu-rating
-   merge feature/jam-pengajuan
+```bash
+php artisan tempat:ambil-titik
 ```
 
-### 1. `main`
-- **Tanggung Jawab:** Fondasi project, konfigurasi awal, skema database, model Eloquent, rute dasar, template Blade, dan hasil integrasi akhir.
-- **Aturan:** Tidak melakukan push langsung fitur yang belum teruji ke branch `main`. Semua fitur baru masuk melalui Pull Request (PR).
+Tautan yang tidak memuat titik akan ditanyakan satu per satu, tempel angka yang disalin dari Google Maps. 15 foto tempat ada di `database/seeders/foto` dan disalin ke penyimpanan publik saat seeder jalan. Yang belum punya foto (Flavfour) muncul di dashboard admin sebagai "Data yang perlu dilengkapi".
 
-### 2. `feature/tempat-makan` (Anggota 1)
-- **Fokus Fitur:**
-  - CRUD Tempat Makan untuk Pemilik Toko.
-  - Upload dan pengelolaan galeri foto tempat makan (`foto_tempat`).
-  - Pengelolaan data alamat dan tautan Google Maps.
-  - Manajemen status draft tempat makan.
+Semua akun memakai kata sandi `password`. Ganti sebelum dipakai sungguhan.
 
-### 3. `feature/menu-rating` (Anggota 2)
-- **Fokus Fitur:**
-  - CRUD Menu Makanan & Minuman untuk Pemilik Toko.
-  - CRUD Kategori Makanan untuk Admin.
-  - Update langsung menu dan harga pada tempat yang sudah terbit tanpa perlu persetujuan admin.
-  - Fitur Customer memberikan atau memperbarui rating (1-5) pada setiap menu makanan (unique `user_id` + `menu_id`).
+| Peran | Email |
+| --- | --- |
+| Admin | `admin@jajanyuk.test` |
+| Pemilik Mas Itong dan Flavfour | `pemilik@jajanyuk.test` |
+| Pemilik Spesial Soto Boyolali (SSB) Hj. Hesti | `pemilik1@jajanyuk.test` |
+| Pemilik Lightspace Coffee & Eatery | `pemilik2@jajanyuk.test` |
+| Pemilik ABB 1 dan ABB 2 | `pemilik3@jajanyuk.test` |
+| Pemilik Mie Ayam Roman | `pemilik4@jajanyuk.test` |
+| Pemilik Warung Jepun | `pemilik5@jajanyuk.test` |
+| Pemilik Preksu Ayam Geprek dan Susu UMS | `pemilik6@jajanyuk.test` |
+| Pemilik WM Pak Ndut Kare | `pemilik7@jajanyuk.test` |
+| Pemilik Namdwa Headquarters | `pemilik8@jajanyuk.test` |
+| Pemilik Mie Oilin | `pemilik9@jajanyuk.test` |
+| Pemilik Captain Chicken | `pemilik10@jajanyuk.test` |
+| Pemilik Umayumcha UMS | `pemilik11@jajanyuk.test` |
+| Pemilik We Cook Noodle UMS | `pemilik12@jajanyuk.test` |
+| Pemilik Mie Kalia UMS | `pemilik13@jajanyuk.test` |
+| Customer | `mahasiswa@jajanyuk.test` |
 
-### 4. `feature/jam-pengajuan` (Anggota 3)
-- **Fokus Fitur:**
-  - CRUD Jam Operasional Buka/Tutup per hari untuk Pemilik Toko.
-  - Alur pengajuan verifikasi tempat makan dari Pemilik Toko ke Admin.
-  - Fitur pengajuan ulang tempat makan jika sebelumnya ditolak.
-  - Fitur persetujuan (approve) dan penolakan (reject) disertai catatan alasan oleh Admin.
+`DataContohSeeder` berisi data karangan dan hanya dipakai tes otomatis. `database/jajanyuk.sql` adalah ekspor data awal ini (16 tempat, 27 Desember 2026). Mengimpornya menghapus isi database yang dituju.
 
----
+**Lupa kata sandi:** selama `MAIL_MAILER=log`, emailnya tidak benar-benar terkirim. Tautannya ada di bagian bawah `storage/logs/laravel.log`. Isi `MAIL_*` di `.env` dengan akun SMTP jika ingin mengirim email sungguhan.
 
-## 📚 Dokumentasi Tambahan
-Arsitektur teknis dan detail perancangan dapat dilihat pada folder `docs/`:
-- `docs/arsitektur-dan-alur-sistem.md`: Ringkasan skema entitas, rute, dan batasan hak akses.
+## Tes
+
+```bash
+php artisan test
+```
+
+Mencakup filter dan pencarian, 404 untuk tempat non-Terbit, akses per peran, alur draf → tolak → ajukan ulang → setujui, keputusan ganda, validasi harga dan foto, aturan menu terakhir dan kategori, rating unik, serta perhitungan jam buka.
+
+## Struktur penting
+
+```
+app/Http/Controllers/
+  HomeController.php          # beranda + detail publik
+  AuthController.php          # login/registrasi 3 peran
+  Kelola/                     # tempat, foto, menu (pemilik & admin)
+  Pemilik/PengajuanController # kirim / tarik pengajuan
+  Admin/                      # pengajuan, tempat, kategori, pengguna, rating
+app/Policies/TempatMakanPolicy.php
+app/Support/JamOperasional.php
+app/Support/Kampus.php        # titik pusat UMS + hitung jarak
+resources/js/peta.js          # peta Leaflet (dimuat hanya di halaman yang butuh)
+resources/js/beranda.js       # filter langsung di beranda
+public/images/piring/         # gambar piring per kategori
+resources/views/              # layouts, components, home, tempat, kelola, admin, errors
+```
